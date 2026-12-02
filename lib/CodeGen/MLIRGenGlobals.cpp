@@ -88,11 +88,15 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
       } else {
         auto value = evaluateIntegerConstant(*var.init, target);
         if (!value.value) {
-          diag.error(var.init->loc,
-                     value.error == ConstantEvalError::SignedOverflow
-                         ? "signed overflow in global initializer"
-                         : "global initializer requires a supported integer "
-                           "constant expression");
+          const char *message = "global initializer requires a supported "
+                                "integer constant expression";
+          if (value.error == ConstantEvalError::SignedOverflow)
+            message = "signed overflow in global initializer";
+          else if (value.error == ConstantEvalError::DivisionByZero)
+            message = "division by zero in global initializer";
+          else if (value.error == ConstantEvalError::InvalidShift)
+            message = "invalid shift in global initializer";
+          diag.error(var.init->loc, message);
           return mlir::failure();
         }
         initial = builder.getIntegerAttr(

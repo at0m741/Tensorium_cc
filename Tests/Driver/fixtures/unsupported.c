@@ -1,1 +1,1 @@
-int main(void) { return 8 / 4 - 2; }
+int main(void) { double value = 1.5; return 0; }

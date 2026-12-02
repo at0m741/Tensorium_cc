@@ -39,8 +39,11 @@ relationships use C++ verifiers. Native conversion remains in
   of MLIR symbol visibility. Tentative definitions become zero definitions in
   their translation unit, using strong external linkage rather than common symbols.
 - Integer initializers support typed literals, integral arithmetic conversions,
-  unary `+`/`-`, and binary `+`, `-`, `*`. Evaluation uses target widths, unsigned
-  wraparound and checked signed arithmetic. Unsupported expressions are rejected.
+  unary arithmetic/bitwise/logical operators, integer arithmetic, bitwise, shift
+  and comparison operators, and lazy `&&`, `||` and `?:`. Evaluation uses target
+  widths, unsigned wraparound and checked signed arithmetic. Evaluated division
+  by zero, invalid shifts and signed overflow are diagnosed; skipped arms are not
+  evaluated. Evaluated comma expressions are rejected in static initializers.
 - Supported scalar, pointer and complete fixed-array objects can be
   zero-initialized. A pointer initializer converted from a null pointer constant
   is also supported. Const objects carry the constant marker.
@@ -113,10 +116,11 @@ both driver commands at `-O0` and `-O2`.
 
 Complete C99 static-initializer legality checking in Sema is still missing.
 The current evaluator is called by CodeGen, so semantic-only checking can accept
-an initializer that emission rejects. Unsupported cases include other constant
-operators and `sizeof`, floating initializers,
+an initializer that emission rejects. Unsupported cases include `sizeof` in
+static initializers, floating initializers,
 aggregate/string initializers, volatile accesses and static local storage.
-The CLI still handles one translation unit and does not drive native linking.
+The native driver compiles and links multiple translation units; each frontend
+invocation handles one translation unit.
 
 ## Validation
 

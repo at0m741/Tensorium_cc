@@ -1,11 +1,10 @@
 # C99 implementation coverage and remaining work
 
-Last reviewed: 2026-11-26.
+Last reviewed: 2026-12-02.
 
 This inventory describes the current source and the regression cases available
 in the repository. It is not a C99 conformance report or a record that every
-test passes on the current checkout. No compiler tests were run to prepare this
-document. The older measured IR audit remains a
+test passes on a particular checkout. The older measured IR audit remains a
 [separate historical baseline](audits/memory_codegen_audit.md).
 
 The language target is C99 on a selected platform and ABI. `LangOptions` defaults
@@ -42,8 +41,8 @@ Useful supported inputs include functions using integer calculations, `if`,
 `while`, `for`, local variables, fixed-size arrays and typed pointer operations.
 Native fixtures cover pointer aliases, nested pointers, external pointer calls,
 SSA bindings, loop storage and a subset of global objects and static address
-initializers. Strings and many ordinary C operators still block otherwise small
-programs.
+initializers. Strings, records and broader library/ABI support still block many
+otherwise small programs.
 
 ## Types, literals and expressions
 
@@ -56,17 +55,17 @@ programs.
 | Complex types | Missing | No complete C99 complex type, expression or call support. |
 | Character and string literals | Basic literals parsed and typed | Character literal emission and string object storage are missing. Wide literals and adjacent string concatenation need additional frontend work. |
 | Integer `+`, `-`, `*` | Supported | Generated with integer promotions/conversions from Sema. |
-| Integer `/`, `%`, bitwise operators and shifts | Parsed and checked | Missing CodeGen, including unary `~`. |
+| Integer `/`, `%`, bitwise operators and shifts | Supported | Signed/unsigned division, remainder and right shifts follow promoted operand types. Shift counts are normalized to the lhs width at the MLIR boundary. Unary `~` is generated after integer promotion. |
 | Simple assignment | Supported subset | Uses a typed lvalue address and stores a converted value. |
-| Integer `+=`, `-=`, `*=` | Supported | Evaluates the left address once, calculates in the promoted type and converts back. Other integer compound operators are missing in CodeGen. |
+| All integer compound assignments | Supported | Evaluates the left address once, calculates in the computation type and converts the stored/result value back. Includes `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=` and `>>=`. |
 | Integer/pointer `++`, `--` | Supported | Prefix and postfix result timing are distinguished. Floating updates are not generated. |
 | Integer and pointer comparisons | Supported subset | Includes signed/unsigned integer predicates and supported typed pointer comparisons. General floating comparisons are missing. |
-| Unary `+`, `-`, `!` | Partial | Integer unary arithmetic and integer/pointer logical not are generated. General floating cases are missing. |
-| `&&`, `\|\|`, `?:`, comma expressions | Parsed and checked | Missing CodeGen. Logical and conditional operators require lazy evaluation of their branches. |
+| Unary `+`, `-`, `~`, `!` | Partial | Integer unary arithmetic and integer/pointer logical not are generated. General floating cases are missing. |
+| `&&`, `\|\|`, `?:`, comma expressions | Supported subset | Logical/conditional branches evaluate lazily with SSA block arguments; logical values normalize to C `int` 0/1. Conditional integer, object-pointer and void results are supported. Comma evaluates left then right, including discarded void expressions. Floating operands remain limited. |
 | Implicit conversions | Partial | Integral, lvalue-read, array-decay and supported pointer/null conversions exist. Floating and default-argument-promotion paths are incomplete in CodeGen. |
 | Explicit casts | Missing syntax | `CastExpr` exists in the AST, but the parser does not construct general explicit cast expressions. |
 | `sizeof` | Supported subset | Target-sized results for supported complete scalar/pointer/fixed-array types. Operands are not evaluated. Record, VLA and unsupported numeric type cases remain open. |
-| General constant expressions | Missing complete evaluator | A shared AST evaluator handles typed integer literals, arithmetic conversions and unary/binary `+`, `-`, `*` for globals. Other constant expressions and computed bounds remain unfinished. |
+| General constant expressions | Missing complete evaluator | A shared AST evaluator handles typed integer operators and lazy logical/conditional evaluation for globals, with target-width overflow, division-by-zero and shift checks. `sizeof` in static initializers, full C99 legality checks, null-pointer constant recognition and computed bounds remain unfinished. |
 
 Primary sources:
 [expression generation](../lib/CodeGen/MLIRGenExpr.cpp),
@@ -156,7 +155,7 @@ A generated symbolic attribute carries the typed path into LLVM initializer
 regions. The function-prototype symbol-binding issue has been fixed.
 
 Remaining work includes complete C99 constant-expression legality in Sema,
-`sizeof` and other constant operators, aggregate/string initializers, static
+`sizeof` in static initializers, aggregate/string initializers, static
 locals and broader tentative-definition/ABI
 coverage. [Global fixtures](../Tests/CodeGen/Globals/) now register emission,
 structure, rejection and native execution tests; their latest execution status
@@ -177,6 +176,8 @@ Available suites include:
   differential macro-expansion checks against Clang.
 - [Raw MLIR generation tests](../Tests/CodeGen/MLIRGenTests.cpp) and
   [storage analysis tests](../Tests/CodeGen/LocalStorageAnalysisTests.cpp).
+- [Integer and lazy-expression programs](../Tests/CodeGen/Operators/README.md),
+  with raw IR checks on LP64/ILP32, native execution and static rejection cases.
 - [Real C memory programs](../Tests/CodeGen/Memory/README.md) and
   [SSA/loop storage programs](../Tests/CodeGen/SSA/README.md), with native runtime
   registrations at both `-O0` and `-O2` when the tools are available.
@@ -196,11 +197,10 @@ For the first practical multi-file C project:
 
 1. Extend global-object constant checking and aggregate initializers,
    including canonical symbols, initialization, reads/writes and linkage cases.
-2. Implement missing integer operators and lazy logical/conditional evaluation.
-3. Generate character/string literals and common array initialization forms.
-4. Extend the native driver with SDK/system include discovery and common build flags.
-5. Implement basic records, layout, member access and initialization.
-6. Extend pointer conversions, function signatures and library-call compatibility.
+2. Generate character/string literals and common array initialization forms.
+3. Extend the native driver with SDK/system include discovery and common build flags.
+4. Implement basic records, layout, member access and initialization.
+5. Extend pointer conversions, function signatures and library-call compatibility.
 
 Track completion using programs with several `.c`/`.h` files, global state,
 strings, structures and fixed-signature libc calls. Add dynamic allocation and
@@ -214,6 +214,6 @@ integration. C11-only features such as atomics, `_Generic` and thread-local
 storage, and platform-specific GNU/Clang extensions, are additional goals rather
 than requirements of this C99 baseline.
 
-Direct `i1` condition generation, broader SSA construction, Tensorium promotion
+Direct `i1` generation for remaining conditions, broader SSA construction, Tensorium promotion
 interfaces and advanced transformations are separate optimization work.
 Memory-protection passes are a separate extension of the base compiler.

@@ -55,10 +55,9 @@ if(MLIR_ENABLED)
     message(FATAL_ERROR "Raw MLIR unexpectedly contains memref operations:\n${OUTPUT}")
   endif()
 
-  file(WRITE "${SCRATCH_DIR}/unsupported.c" "int f(int x) { return x / 2; }\n")
-  run_case(1 --emit-mlir unsupported.c)
-  if(NOT "${OUTPUT}" STREQUAL "" OR NOT "${DIAGNOSTIC}" MATCHES "MLIR generation does not support this binary operator yet")
-    message(FATAL_ERROR "Incorrect unsupported-operator diagnostic:\n${OUTPUT}\n${DIAGNOSTIC}")
+  run_case(1 --emit-mlir "${CMAKE_CURRENT_LIST_DIR}/Driver/fixtures/unsupported.c")
+  if(NOT "${OUTPUT}" STREQUAL "" OR NOT "${DIAGNOSTIC}" MATCHES "MLIR generation does not support this expression yet")
+    message(FATAL_ERROR "Incorrect unsupported-expression diagnostic:\n${OUTPUT}\n${DIAGNOSTIC}")
   endif()
 
   run_case(1 --emit-mlir invalid.c)

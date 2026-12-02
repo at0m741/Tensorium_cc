@@ -20,16 +20,62 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
       emitStore(value, address);
     return value;
   }
-  if (binary.op == BinaryOp::ADD_ASSIGN || binary.op == BinaryOp::SUB_ASSIGN ||
-      binary.op == BinaryOp::MUL_ASSIGN) {
+  if (binary.op == BinaryOp::AND || binary.op == BinaryOp::OR) {
+    auto value = emitShortCircuit(binary);
+    return value ? createOp<mlir::arith::ExtUIOp>(
+                       builder, loc, lowerType(*binary.type, binary.loc), value)
+                       .getResult()
+                 : mlir::Value{};
+  }
+  if (binary.op == BinaryOp::COMMA) {
+    if (mlir::failed(emitDiscardedExpr(*binary.lhs)))
+      return {};
+    return emitExpr(*binary.rhs);
+  }
+  if (binary.op >= BinaryOp::ADD_ASSIGN &&
+      binary.op <= BinaryOp::RSHIFT_ASSIGN) {
     if (!binary.computationType || !binary.computationType->isIntegral() ||
         !binary.lhs->type->isIntegral() || !binary.rhs->type->isIntegral()) {
       diag.error(binary.loc,
                  "MLIR compound arithmetic requires integer operands");
       return {};
     }
-    // Preserve the address once, then perform arithmetic at Sema's promoted
-    // computation type and convert back to the stored/returned object type.
+    BinaryOp operation;
+    switch (binary.op) {
+    case BinaryOp::ADD_ASSIGN:
+      operation = BinaryOp::ADD;
+      break;
+    case BinaryOp::SUB_ASSIGN:
+      operation = BinaryOp::SUB;
+      break;
+    case BinaryOp::MUL_ASSIGN:
+      operation = BinaryOp::MUL;
+      break;
+    case BinaryOp::DIV_ASSIGN:
+      operation = BinaryOp::DIV;
+      break;
+    case BinaryOp::MOD_ASSIGN:
+      operation = BinaryOp::MOD;
+      break;
+    case BinaryOp::AND_ASSIGN:
+      operation = BinaryOp::BITAND;
+      break;
+    case BinaryOp::OR_ASSIGN:
+      operation = BinaryOp::BITOR;
+      break;
+    case BinaryOp::XOR_ASSIGN:
+      operation = BinaryOp::BITXOR;
+      break;
+    case BinaryOp::LSHIFT_ASSIGN:
+      operation = BinaryOp::LSHIFT;
+      break;
+    case BinaryOp::RSHIFT_ASSIGN:
+      operation = BinaryOp::RSHIFT;
+      break;
+    default:
+      return {};
+    }
+    // Evaluate the lvalue once, including any calls or pointer increments.
     Address address = emitLValue(*binary.lhs);
     if (!address)
       return {};
@@ -37,20 +83,16 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
                                      *binary.computationType, binary.loc);
     if (!lhs)
       return {};
-    auto rhs = emitIntegerConversion(emitExpr(*binary.rhs), *binary.rhs->type,
-                                     *binary.computationType, binary.loc);
+    auto rhs = emitExpr(*binary.rhs);
+    if (operation != BinaryOp::LSHIFT && operation != BinaryOp::RSHIFT)
+      rhs = emitIntegerConversion(rhs, *binary.rhs->type,
+                                  *binary.computationType, binary.loc);
     if (!rhs)
       return {};
-    mlir::Value result;
-    if (binary.op == BinaryOp::ADD_ASSIGN)
-      result =
-          createOp<mlir::arith::AddIOp>(builder, loc, lhs, rhs).getResult();
-    else if (binary.op == BinaryOp::SUB_ASSIGN)
-      result =
-          createOp<mlir::arith::SubIOp>(builder, loc, lhs, rhs).getResult();
-    else
-      result =
-          createOp<mlir::arith::MulIOp>(builder, loc, lhs, rhs).getResult();
+    auto result = emitIntegerBinary(operation, lhs, rhs,
+                                    *binary.computationType, binary.loc);
+    if (!result)
+      return {};
     result = emitIntegerConversion(result, *binary.computationType,
                                    *binary.lhs->type, binary.loc);
     if (result)
@@ -67,7 +109,9 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
     return base ? emitPointerOffset(base, *index, binary.op == BinaryOp::SUB)
                 : mlir::Value{};
   }
-  if (binary.lhs->type->isPointer() && binary.rhs->type->isPointer()) {
+  if (binary.lhs->type->isPointer() && binary.rhs->type->isPointer() &&
+      (binary.op == BinaryOp::SUB ||
+       (binary.op >= BinaryOp::EQ && binary.op <= BinaryOp::GEQ))) {
     auto lhs = emitExpr(*binary.lhs);
     auto rhs = emitExpr(*binary.rhs);
     if (!lhs || !rhs)
@@ -101,8 +145,7 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
     }
     if (predicate) {
       auto comparison = createOp<tensorium::PtrCmpOp>(
-          builder, loc, builder.getI1Type(), *predicate,
-          lhs, rhs);
+          builder, loc, builder.getI1Type(), *predicate, lhs, rhs);
       return createOp<mlir::arith::ExtUIOp>(builder, loc,
                                             lowerType(*binary.type, binary.loc),
                                             comparison.getResult())
@@ -200,53 +243,84 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
         .getResult();
 #endif
   }
-  if (binary.op != BinaryOp::ADD && binary.op != BinaryOp::SUB &&
-      binary.op != BinaryOp::MUL) {
-    diag.error(binary.loc,
-               "MLIR generation does not support this binary operator yet");
-    return {};
-  }
-  if (!binary.type || !binary.type->isIntegral() || !binary.lhs ||
-      !binary.rhs) {
+  if (!binary.type || !binary.type->isIntegral()) {
     diag.error(binary.loc,
                "MLIR binary arithmetic currently requires integer operands");
     return {};
   }
-  mlir::Value lhs = emitExpr(*binary.lhs);
+  auto lhs = emitExpr(*binary.lhs);
   if (!lhs)
     return {};
-  mlir::Value rhs = emitExpr(*binary.rhs);
+  auto rhs = emitExpr(*binary.rhs);
   if (!rhs)
     return {};
-  mlir::Type resultType = lowerType(*binary.type, binary.loc);
-  if (!resultType || !mlir::isa<mlir::IntegerType>(lhs.getType()) ||
-      lhs.getType() != rhs.getType() || lhs.getType() != resultType) {
-    diag.error(binary.loc, "MLIR binary operand types do not match the AST");
+  return emitIntegerBinary(binary.op, lhs, rhs, *binary.type, binary.loc);
+}
+
+mlir::Value MLIRGen::emitIntegerBinary(BinaryOp op, mlir::Value lhs,
+                                       mlir::Value rhs, const Type &type,
+                                       SourceLoc sourceLoc) {
+  using tensorium::createOp;
+  auto loc = builder.getUnknownLoc();
+  auto resultType = lowerType(type, sourceLoc);
+  if (!lhs || !rhs || !resultType || lhs.getType() != resultType ||
+      !mlir::isa<mlir::IntegerType>(lhs.getType()) ||
+      !mlir::isa<mlir::IntegerType>(rhs.getType())) {
+    diag.error(sourceLoc, "MLIR integer operands do not match the typed AST");
     return {};
   }
-  switch (binary.op) {
-  case BinaryOp::ADD:
-#if LLVM_VERSION_MAJOR >= 22
-    return mlir::arith::AddIOp::create(builder, loc, lhs, rhs).getResult();
-#else
-    return builder.create<mlir::arith::AddIOp>(loc, lhs, rhs).getResult();
-#endif
-  case BinaryOp::SUB:
-#if LLVM_VERSION_MAJOR >= 22
-    return mlir::arith::SubIOp::create(builder, loc, lhs, rhs).getResult();
-#else
-    return builder.create<mlir::arith::SubIOp>(loc, lhs, rhs).getResult();
-#endif
-  case BinaryOp::MUL:
-#if LLVM_VERSION_MAJOR >= 22
-    return mlir::arith::MulIOp::create(builder, loc, lhs, rhs).getResult();
-#else
-    return builder.create<mlir::arith::MulIOp>(loc, lhs, rhs).getResult();
-#endif
-  default:
-    break;
+  if (op == BinaryOp::LSHIFT || op == BinaryOp::RSHIFT) {
+    // C promotes the shift count independently. Valid counts fit in the lhs
+    // width; normalize only at the MLIR boundary, where types must match.
+    unsigned from = mlir::cast<mlir::IntegerType>(rhs.getType()).getWidth();
+    unsigned to = mlir::cast<mlir::IntegerType>(lhs.getType()).getWidth();
+    if (from < to)
+      rhs = createOp<mlir::arith::ExtUIOp>(builder, loc, resultType, rhs)
+                .getResult();
+    else if (from > to)
+      rhs = createOp<mlir::arith::TruncIOp>(builder, loc, resultType, rhs)
+                .getResult();
   }
-  diag.error(binary.loc,
-             "MLIR generation does not support this expression yet");
-  return {};
+  if (lhs.getType() != rhs.getType()) {
+    diag.error(sourceLoc, "MLIR integer operand types do not match");
+    return {};
+  }
+  switch (op) {
+  case BinaryOp::ADD:
+    return createOp<mlir::arith::AddIOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::SUB:
+    return createOp<mlir::arith::SubIOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::MUL:
+    return createOp<mlir::arith::MulIOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::DIV:
+    return type.isSigned()
+               ? createOp<mlir::arith::DivSIOp>(builder, loc, lhs, rhs)
+                     .getResult()
+               : createOp<mlir::arith::DivUIOp>(builder, loc, lhs, rhs)
+                     .getResult();
+  case BinaryOp::MOD:
+    return type.isSigned()
+               ? createOp<mlir::arith::RemSIOp>(builder, loc, lhs, rhs)
+                     .getResult()
+               : createOp<mlir::arith::RemUIOp>(builder, loc, lhs, rhs)
+                     .getResult();
+  case BinaryOp::BITAND:
+    return createOp<mlir::arith::AndIOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::BITOR:
+    return createOp<mlir::arith::OrIOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::BITXOR:
+    return createOp<mlir::arith::XOrIOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::LSHIFT:
+    return createOp<mlir::arith::ShLIOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::RSHIFT:
+    return type.isSigned()
+               ? createOp<mlir::arith::ShRSIOp>(builder, loc, lhs, rhs)
+                     .getResult()
+               : createOp<mlir::arith::ShRUIOp>(builder, loc, lhs, rhs)
+                     .getResult();
+  default:
+    diag.error(sourceLoc,
+               "MLIR generation does not support this binary operator yet");
+    return {};
+  }
 }

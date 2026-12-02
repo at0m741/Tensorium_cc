@@ -126,6 +126,17 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
     if (unary->op == UnaryOp::PRE_INC || unary->op == UnaryOp::PRE_DEC ||
         unary->op == UnaryOp::POST_INC || unary->op == UnaryOp::POST_DEC)
       return emitUpdate(*unary);
+    if (unary->op == UnaryOp::BITNOT && expr.type->isIntegral()) {
+      auto value = emitExpr(*unary->operand);
+      if (!value)
+        return {};
+      auto ones = createOp<mlir::arith::ConstantOp>(
+          builder, builder.getUnknownLoc(),
+          builder.getIntegerAttr(value.getType(), -1));
+      return createOp<mlir::arith::XOrIOp>(builder, builder.getUnknownLoc(),
+                                           value, ones.getResult())
+          .getResult();
+    }
     if (unary->op == UnaryOp::NOT) {
       auto condition = emitCondition(*unary->operand);
       if (!condition)
@@ -226,6 +237,13 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
     if (mlir::failed(emitCall(*call, &result)))
       return {};
     return result;
+  }
+
+  if (auto *conditional = dynamic_cast<const TernaryExpr *>(&expr)) {
+    mlir::Value result;
+    return mlir::succeeded(emitConditional(*conditional, &result))
+               ? result
+               : mlir::Value{};
   }
 
   if (auto *binary = dynamic_cast<const BinaryExpr *>(&expr))

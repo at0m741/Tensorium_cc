@@ -60,12 +60,8 @@ mlir::LogicalResult MLIRGen::emitBlock(const CompoundStmt &block,
     } else if (auto *stmt = dynamic_cast<const ExprStmt *>(item)) {
       if (!stmt->expr)
         continue;
-      if (auto *call = dynamic_cast<const CallExpr *>(stmt->expr)) {
-        if (mlir::failed(emitCall(*call)))
-          return mlir::failure();
-      } else if (!emitExpr(*stmt->expr)) {
+      if (mlir::failed(emitDiscardedExpr(*stmt->expr)))
         return mlir::failure();
-      }
     } else if (auto *stmt = dynamic_cast<const IfStmt *>(item)) {
       if (mlir::failed(emitIf(*stmt, function)))
         return mlir::failure();

@@ -58,6 +58,12 @@ private:
                                     const Type &to, SourceLoc loc);
   mlir::Value emitExpr(const Expr &expr);
   mlir::Value emitBinary(const BinaryExpr &binary);
+  mlir::Value emitIntegerBinary(BinaryOp op, mlir::Value lhs, mlir::Value rhs,
+                                const Type &type, SourceLoc loc);
+  mlir::Value emitShortCircuit(const BinaryExpr &binary);
+  mlir::LogicalResult emitConditional(const TernaryExpr &expr,
+                                      mlir::Value *result = nullptr);
+  mlir::LogicalResult emitDiscardedExpr(const Expr &expr);
 
   // Function declarations, definitions and calls.
   mlir::LogicalResult declareFunction(const FuncDecl &function);

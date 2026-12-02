@@ -674,19 +674,9 @@ void rejects_unsupported_constructs() {
     const char *message;
   };
   const Case cases[] = {
-      {"int f(int x) { return x / 2; }",
-       "does not support this binary operator"},
       {"int f(float a, float b) { return a + b; }",
        "does not support this implicit conversion"},
       {"int f(volatile int x) { return x; }", "volatile parameter storage"},
-      {"int f(int x) { return x /= 2; }",
-       "does not support this binary operator"},
-      {"int f(int n) { for (n / 2; n; n = n - 1) {} return n; }",
-       "does not support this binary operator"},
-      {"int f(int n) { for (; n / 2; n = n - 1) {} return n; }",
-       "does not support this binary operator"},
-      {"int f(int n) { for (; n; n /= 2) {} return n; }",
-       "does not support this binary operator"},
       {"int f(void) { static int x; return x; }",
        "automatic scalar local storage"},
       {"int f(void) { int x = 1; }",

@@ -31,8 +31,15 @@ Explicit lexical lifetime operations and VLA stack management remain planned.
 
 The existing raw-IR and native regression cases are documented in
 [the SSA test guide](../Tests/CodeGen/SSA/README.md). General SSA joins for mutable
-variables, direct `i1` condition generation and Tensorium promotion interfaces
-remain future work.
+variables, direct `i1` generation for remaining conditions and Tensorium
+promotion interfaces remain future work.
+
+Integer arithmetic uses signed/unsigned `arith` operations selected from the
+typed AST. `MLIRGenExprControlFlow.cpp` emits `&&`, `||` and `?:` as `cf` branches
+with merge-block arguments, so branch values stay in SSA without speculative
+loads or calls. Logical expressions used directly as conditions retain `i1`;
+value contexts materialize C `int` 0/1. Comma and discarded void expressions
+preserve source sequencing. See the [operator tests](../Tests/CodeGen/Operators/README.md).
 
 File-scope objects use `tensorium.global` and `tensorium.get_global`, declared
 in `TensoriumGlobalOps.td`. `TensoriumEnums.td` generates typed pointer predicates

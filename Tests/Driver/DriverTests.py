@@ -51,6 +51,12 @@ class Tests:
         assert result.stderr.count('"--emit-mlir"') == 2, result.stderr
         self.run([self.directory / "program"])
 
+    def operators(self):
+        fixtures = self.fixtures.parent.parent / "CodeGen" / "Operators" / "valid"
+        for source in sorted(fixtures.glob("*.c")):
+            self.driver("-O2", source, "-o", "operators")
+            self.run([self.directory / "operators"])
+
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")
         assert (self.directory / "helper.o").stat().st_size > 0

@@ -91,8 +91,11 @@ File-scope objects now use TableGen-defined `tensorium.global` and
 `tensorium.get_global` operations, with LLVM lowering for declarations,
 internal/external linkage, integer constant initializers, direct object address
 initializers (`int *p = &global`, `values + 2`, `&matrix[1][2]`) and zero-initialized
-objects. Constant evaluation currently supports integer literals, arithmetic
-conversions and unary/binary `+`, `-`, `*`. See [global object support](docs/globals.md)
+objects. Integer operators, all integer compound assignments, short-circuit
+logical expressions, conditional expressions and comma expressions are generated.
+Constant evaluation supports typed integer operators and lazy logical/conditional
+expressions. See the [operator test guide](Tests/CodeGen/Operators/README.md)
+and [global object support](docs/globals.md)
 for limitations and test commands.
 
 For hand-written MLIR, supply an explicit `llvm.data_layout` matching the target

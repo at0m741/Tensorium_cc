@@ -76,41 +76,120 @@ IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
                                : -(std::int64_t{1} << (width - 1));
   const auto max = width == 64 ? std::numeric_limits<std::int64_t>::max()
                                : (std::int64_t{1} << (width - 1)) - 1;
+  if (auto *conditional = dynamic_cast<const TernaryExpr *>(&expr)) {
+    auto condition = evaluateIntegerConstant(*conditional->cond, target);
+    if (!condition.value)
+      return condition;
+    return evaluateIntegerConstant(
+        condition.value->bits ? *conditional->then : *conditional->els, target);
+  }
   if (auto *unary = dynamic_cast<const UnaryExpr *>(&expr)) {
-    if (unary->op != UnaryOp::POS && unary->op != UnaryOp::NEG)
+    if (unary->op != UnaryOp::POS && unary->op != UnaryOp::NEG &&
+        unary->op != UnaryOp::BITNOT && unary->op != UnaryOp::NOT)
       return {{}, ConstantEvalError::Unsupported};
     auto operand = evaluateIntegerConstant(*unary->operand, target);
     if (!operand.value)
       return operand;
     auto value = *operand.value;
-    if (unary->op == UnaryOp::POS)
+    switch (unary->op) {
+    case UnaryOp::POS:
       return result(value.bits);
+    case UnaryOp::BITNOT:
+      return result(~value.bits);
+    case UnaryOp::NOT:
+      return result(value.bits == 0);
+    default:
+      break;
+    }
     if (!isUnsigned && signedValue(value) == min)
       return {{}, ConstantEvalError::SignedOverflow};
     return result(std::uint64_t{0} - value.bits);
   }
   if (auto *binary = dynamic_cast<const BinaryExpr *>(&expr)) {
+    if (binary->op < BinaryOp::ADD || binary->op > BinaryOp::GEQ)
+      return {{}, ConstantEvalError::Unsupported};
+    auto lhs = evaluateIntegerConstant(*binary->lhs, target);
+    if (!lhs.value)
+      return lhs;
+    if (binary->op == BinaryOp::AND && !lhs.value->bits)
+      return result(0);
+    if (binary->op == BinaryOp::OR && lhs.value->bits)
+      return result(1);
+    auto rhs = evaluateIntegerConstant(*binary->rhs, target);
+    if (!rhs.value)
+      return rhs;
+    auto a = lhs.value->bits, b = rhs.value->bits;
+    if (binary->op == BinaryOp::AND || binary->op == BinaryOp::OR)
+      return result(b != 0);
+    switch (binary->op) {
+    case BinaryOp::BITAND:
+      return result(a & b);
+    case BinaryOp::BITOR:
+      return result(a | b);
+    case BinaryOp::BITXOR:
+      return result(a ^ b);
+    case BinaryOp::EQ:
+      return result(a == b);
+    case BinaryOp::NEQ:
+      return result(a != b);
+    default:
+      break;
+    }
+    auto signedA = signedValue(*lhs.value), signedB = signedValue(*rhs.value);
+    const bool unsignedOperands = lhs.value->isUnsigned;
+    switch (binary->op) {
+    case BinaryOp::LT:
+      return result(unsignedOperands ? a < b : signedA < signedB);
+    case BinaryOp::LEQ:
+      return result(unsignedOperands ? a <= b : signedA <= signedB);
+    case BinaryOp::GT:
+      return result(unsignedOperands ? a > b : signedA > signedB);
+    case BinaryOp::GEQ:
+      return result(unsignedOperands ? a >= b : signedA >= signedB);
+    default:
+      break;
+    }
+    if (binary->op == BinaryOp::LSHIFT || binary->op == BinaryOp::RSHIFT) {
+      if ((!rhs.value->isUnsigned && signedB < 0) || b >= width)
+        return {{}, ConstantEvalError::InvalidShift};
+      unsigned count = static_cast<unsigned>(b);
+      if (binary->op == BinaryOp::LSHIFT) {
+        if (!isUnsigned && signedA < 0)
+          return {{}, ConstantEvalError::InvalidShift};
+        if (!isUnsigned && a > (static_cast<std::uint64_t>(max) >> count))
+          return {{}, ConstantEvalError::SignedOverflow};
+        return result(a << count);
+      }
+      // Match the native targets' arithmetic signed right-shift convention,
+      // without depending on the compiler host's signed-shift behavior.
+      auto shifted = a >> count;
+      if (!isUnsigned && signedA < 0 && count)
+        shifted |= mask(width) ^ (mask(width) >> count);
+      return result(shifted);
+    }
+    if (binary->op == BinaryOp::DIV || binary->op == BinaryOp::MOD) {
+      if (!b)
+        return {{}, ConstantEvalError::DivisionByZero};
+      if (!unsignedOperands && signedA == min && signedB == -1)
+        return {{}, ConstantEvalError::SignedOverflow};
+      if (unsignedOperands)
+        return result(binary->op == BinaryOp::DIV ? a / b : a % b);
+      return result(static_cast<std::uint64_t>(
+          binary->op == BinaryOp::DIV ? signedA / signedB : signedA % signedB));
+    }
     if (binary->op != BinaryOp::ADD && binary->op != BinaryOp::SUB &&
         binary->op != BinaryOp::MUL)
       return {{}, ConstantEvalError::Unsupported};
-    auto lhs = evaluateIntegerConstant(*binary->lhs, target);
-    auto rhs = evaluateIntegerConstant(*binary->rhs, target);
-    if (!lhs.value)
-      return lhs;
-    if (!rhs.value)
-      return rhs;
-    if (isUnsigned) {
-      auto a = lhs.value->bits, b = rhs.value->bits;
+    if (isUnsigned)
       return result(binary->op == BinaryOp::ADD   ? a + b
                     : binary->op == BinaryOp::SUB ? a - b
                                                   : a * b);
-    }
-    auto a = signedValue(*lhs.value), b = signedValue(*rhs.value);
     std::int64_t value;
-    bool overflow =
-        binary->op == BinaryOp::ADD   ? __builtin_add_overflow(a, b, &value)
-        : binary->op == BinaryOp::SUB ? __builtin_sub_overflow(a, b, &value)
-                                      : __builtin_mul_overflow(a, b, &value);
+    bool overflow = binary->op == BinaryOp::ADD
+                        ? __builtin_add_overflow(signedA, signedB, &value)
+                    : binary->op == BinaryOp::SUB
+                        ? __builtin_sub_overflow(signedA, signedB, &value)
+                        : __builtin_mul_overflow(signedA, signedB, &value);
     if (overflow || value < min || value > max)
       return {{}, ConstantEvalError::SignedOverflow};
     return result(static_cast<std::uint64_t>(value));

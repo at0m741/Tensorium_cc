@@ -15,7 +15,7 @@ memory uses the `tensorium_to_llvm` library and the
 - Pointer addition/subtraction by an integer, `+=`/`-=` on pointers, pointer
   differences in elements, equality and relational pointer comparisons.
 - Null pointer constants, pointer conditions, logical not, pointer and integer
-  pre/post increment/decrement, integer `+=`/`-=`/`*=`, and `sizeof` for supported
+  pre/post increment/decrement, all integer compound assignments, and `sizeof` for supported
   complete objects. Compound assignments evaluate their address once, compute
   in the promoted type and convert the stored/result value back to the object type.
 - Ordinary native pointer parameters and results at external function calls,
@@ -24,8 +24,8 @@ memory uses the `tensorium_to_llvm` library and the
   long function results. Narrow integer return ABI extensions remain unfinished.
 
 Floating-point storage is supported by the dialect and lowering; the existing
-frontend's floating-point expressions/conversions remain limited. Division,
-remainder and bitwise/shift compound assignments retain their previous limits.
+frontend's floating-point expressions/conversions remain limited. Integer
+operators and lazy expressions are covered by the [operator tests](../Tests/CodeGen/Operators/README.md).
 Array bounds must currently be positive integer literals, as required by the
 parser. Arrays are filled by assignments; brace/string aggregate initializers
 and variable-length arrays are not implemented. Neither are structs/unions,

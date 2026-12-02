@@ -11,7 +11,14 @@ struct IntegerConstant {
   bool isUnsigned;
 };
 
-enum class ConstantEvalError { None, NotConstant, Unsupported, SignedOverflow };
+enum class ConstantEvalError {
+  None,
+  NotConstant,
+  Unsupported,
+  SignedOverflow,
+  DivisionByZero,
+  InvalidShift
+};
 
 struct IntegerConstantResult {
   std::optional<IntegerConstant> value;
@@ -19,7 +26,7 @@ struct IntegerConstantResult {
 };
 
 // Evaluate a typed AST using target widths, independently of MLIR.
-// Initially supports integer literals, arithmetic conversions and unary/binary
-// +, - and *. Unsupported expressions never silently become zero.
+// Supports integer operators and lazy logical/conditional evaluation.
+// Unsupported expressions never silently become zero.
 IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
                                               const TargetInfo &target);
