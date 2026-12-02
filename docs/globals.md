@@ -131,8 +131,14 @@ evaluator. The address evaluator now identifies a string literal as a distinct
 AST-owned static-storage root, alongside file-scope objects. Array decay,
 constant offsets, addresses of elements and final one-past pointers reuse the
 existing typed path and bounds checks, including the terminating zero. No MLIR
-symbols are created by this evaluation. Mapping literal roots to global pointer
-initializers and character array initialization remain subsequent frontend work.
+symbols are created by this evaluation. CodeGen maps literal roots to the same
+internal byte-array symbols used by ordinary string expressions and writes
+`GlobalAddressAttr` initializers with typed element paths. Examples include
+`const char *p = "Hello"`, `char *tail = "Hello" + 2`, `void *p = "Hello"` and
+`char (*p)[6] = &"Hello"`. Initializing a const-qualified pointer preserves its
+constant marker independently of pointee qualifiers. There are no runtime
+initialization stores or constructor functions. Character array initialization
+from a string remains subsequent work.
 See the [literal test guide](../Tests/CodeGen/Literals/README.md).
 
 ## Remaining work

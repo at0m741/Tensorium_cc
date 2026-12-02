@@ -38,10 +38,21 @@ including the terminator and final one-past addresses. Its result retains the
 original literal node and typed array path, with no MLIR dependency. The
 `ast_address_constant` suite reads real C fixtures and checks all target presets.
 
-Global pointer initializers such as `const char *p = "Hello"` and array
-initializers such as `char p[] = "Hello"` remain subsequent work. Automatic
-pointer bindings and ordinary literal-to-pointer expressions already use the
-existing array-decay path. SDK headers and variadic calls remain separate work.
+Global pointer initializers such as `const char *p = "Hello"` now map the
+literal root to an internal byte-array symbol through `GlobalAddressAttr`.
+Constant offsets, addresses of elements, pointers to the complete array,
+object/void-pointer conversion and final one-past positions use the same typed
+paths. Internal/external linkage and pointer constness remain independent of
+literal storage. Pointer variables can be rebound without modifying the literal.
+
+`GlobalStringIRTests.cpp` checks symbolic raw-IR initializers and LLVM address/GEP
+regions on all three target presets, including generator reuse. Rejection cases
+cover bounds, nonconstant offsets, pointer-variable reads, type mismatches and
+assignments to const pointers. Native tests cover multi-file linkage and `write`
+from global string pointers through both drivers, including `-O0` and `-O2`.
+
+Array initializers such as `char p[] = "Hello"` remain subsequent work. SDK
+headers and variadic calls remain separate work.
 
 ```sh
 cmake --build "$HOME/Developer/build/tensorium-llvm24" -j 2 &&

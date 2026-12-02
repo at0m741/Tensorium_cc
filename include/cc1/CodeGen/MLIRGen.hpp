@@ -45,6 +45,7 @@ private:
   LocalStorageAnalysis storageAnalysis;
 
   mlir::LogicalResult emitGlobals(const TranslationUnit &unit);
+  mlir::FlatSymbolRefAttr getOrCreateStringGlobal(const StringLitExpr &literal);
   Address emitStringLiteral(const StringLitExpr &literal);
 
   Address createObjectStorage(mlir::func::FuncOp function, mlir::Type type,

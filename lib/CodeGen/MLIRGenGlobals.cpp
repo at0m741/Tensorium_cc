@@ -39,9 +39,7 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
         initial = builder.getUnitAttr();
       } else if (var.type->isPointer()) {
         auto address = evaluateAddressConstant(*var.init, target);
-        // Literal roots are recognized by the AST evaluator; mapping them to
-        // module symbols is a separate generation step.
-        if (!address.value || !address.value->getObject()) {
+        if (!address.value) {
           const char *message =
               "global pointer initializer requires a global object address "
               "or a null pointer constant";
@@ -56,15 +54,6 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
           return mlir::failure();
         }
         const auto &constant = *address.value;
-        const auto *object = constant.getObject();
-        const Decl *key =
-            object->canonicalDecl ? object->canonicalDecl : object;
-        auto referenced = globals.find(key);
-        if (referenced == globals.end()) {
-          diag.error(var.init->loc,
-                     "unresolved object in global address initializer");
-          return mlir::failure();
-        }
         auto pointee = lowerType(*constant.pointeeType, var.init->loc);
         if (!pointee)
           return mlir::failure();
@@ -77,11 +66,26 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
               "global address initializer requires matching object types");
           return mlir::failure();
         }
-        initial = tensorium::GlobalAddressAttr::get(
-            builder.getContext(),
-            mlir::FlatSymbolRefAttr::get(builder.getContext(),
-                                         referenced->second->name),
-            constant.indices);
+        mlir::FlatSymbolRefAttr symbol;
+        if (const auto *literal = constant.getStringLiteral()) {
+          symbol = getOrCreateStringGlobal(*literal);
+          if (!symbol)
+            return mlir::failure();
+        } else if (const auto *object = constant.getObject()) {
+          const Decl *key =
+              object->canonicalDecl ? object->canonicalDecl : object;
+          auto referenced = globals.find(key);
+          if (referenced != globals.end())
+            symbol = mlir::FlatSymbolRefAttr::get(builder.getContext(),
+                                                  referenced->second->name);
+        }
+        if (!symbol) {
+          diag.error(var.init->loc,
+                     "unresolved object in global address initializer");
+          return mlir::failure();
+        }
+        initial = tensorium::GlobalAddressAttr::get(builder.getContext(),
+                                                    symbol, constant.indices);
       } else if (!var.type->isIntegral()) {
         diag.error(
             var.loc,

@@ -54,7 +54,7 @@ still block many otherwise small programs.
 | `float`, `double`, `long double` | Partial | Float/double object storage and type lowering exist. Floating literals, arithmetic, comparisons and conversions are not generally generated; `long double` lowering is missing. |
 | `_Bool` | Partial internal support | A BOOL type and integer-to-BOOL conversion exist internally. Source `_Bool` syntax is not implemented. |
 | Complex types | Missing | No complete C99 complex type, expression or call support. |
-| Character and string literals | Supported narrow subset | Characters emit C `int` constants, including in global integer initializers. Strings have internal constant `char[N]` storage with exact bytes and a final zero. Simple, octal and hex byte escapes work; the preprocessor joins adjacent narrow strings. Wide/multicharacter literals, array initialization from strings and global pointer initialization from strings remain unfinished. |
+| Character and string literals | Supported narrow subset | Characters emit C `int` constants, including in global integer initializers. Strings have internal constant `char[N]` storage with exact bytes and a final zero. Simple, octal and hex byte escapes work; the preprocessor joins adjacent narrow strings. Global string-pointer initializers support symbolic addresses and constant offsets. Wide/multicharacter literals and array initialization from strings remain unfinished. |
 | Integer `+`, `-`, `*` | Supported | Generated with integer promotions/conversions from Sema. |
 | Integer `/`, `%`, bitwise operators and shifts | Supported | Signed/unsigned division, remainder and right shifts follow promoted operand types. Shift counts are normalized to the lhs width at the MLIR boundary. Unary `~` is generated after integer promotion. |
 | Simple assignment | Supported subset | Uses a typed lvalue address and stores a converted value. |
@@ -87,7 +87,7 @@ Primary sources:
 | `inline` and old-style definitions | Missing complete support | C99 inline/linkage rules and old-style function definitions need implementation. |
 | `return`, `if`/`else`, `while`, `for`, `break`, `continue` | Supported subset | Integer and supported pointer conditions are emitted as CFG control flow. Floating conditions are not generated. |
 | `do`/`while`, `switch`/`case`, labels and `goto` | Missing syntax | AST node placeholders do not provide a parser, Sema or CodeGen implementation. |
-| File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array addresses, constant pointer offsets and zero-initialized objects lower to LLVM. Aggregate initializers remain missing. |
+| File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array/string addresses, constant pointer offsets and zero-initialized objects lower to LLVM. Aggregate initializers remain missing. |
 | Static local objects | Partial frontend | Persistent storage, initialization and CodeGen remain missing. |
 | Struct/union/enum definitions | Missing syntax | Forward tags exist, but definitions, enumerators and useful member access are unavailable. |
 | Record layout and aggregate ABI | Missing | Field offsets, bit-fields, flexible array members, aggregate copies and native argument/result classification need implementation. |
@@ -200,7 +200,7 @@ For the first practical multi-file C project:
 
 1. Extend global-object constant checking and aggregate initializers,
    including canonical symbols, initialization, reads/writes and linkage cases.
-2. Extend string-address initializers and implement array/aggregate initialization forms.
+2. Implement array/aggregate initialization forms, including string-initialized character arrays.
 3. Extend the native driver with SDK/system include discovery and common build flags.
 4. Implement basic records, layout, member access and initialization.
 5. Extend pointer conversions, function signatures and library-call compatibility.

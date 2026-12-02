@@ -62,6 +62,11 @@ class Tests:
         for source in sorted(fixtures.glob("*.c")):
             self.driver("-O2", source, "-o", "literals")
             self.run([self.directory / "literals"])
+        linkage = fixtures.parent / "linkage"
+        for optimization in ("-O0", "-O2"):
+            self.driver(optimization, linkage / "main.c", linkage / "definitions.c",
+                        "-o", "literal-globals")
+            self.run([self.directory / "literal-globals"])
 
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")
@@ -223,6 +228,11 @@ class Tests:
             self.driver(optimization, self.source("write.c"), "-o", "write-program")
             result = self.run([self.directory / "write-program"])
             assert result.stdout == "Hi\n", result.stdout
+            assert result.stderr == "", result.stderr
+            self.driver(optimization, self.source("write_string_globals.c"),
+                        "-o", "write-strings")
+            result = self.run([self.directory / "write-strings"])
+            assert result.stdout == "Hi\nHi\n", result.stdout
             assert result.stderr == "", result.stderr
 
     def write_array(self):

@@ -1,0 +1,1 @@
+char *pointer = "" + 2;

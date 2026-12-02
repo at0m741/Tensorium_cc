@@ -93,7 +93,8 @@ execute at the source declaration, including on each loop iteration. See the
 File-scope objects now use TableGen-defined `tensorium.global` and
 `tensorium.get_global` operations, with LLVM lowering for declarations,
 internal/external linkage, integer constant initializers, direct object address
-initializers (`int *p = &global`, `values + 2`, `&matrix[1][2]`) and zero-initialized
+initializers (`int *p = &global`, `values + 2`, `&matrix[1][2]`,
+`const char *message = "Hello"`) and zero-initialized
 objects. Integer operators, all integer compound assignments, short-circuit
 logical expressions, conditional expressions and comma expressions are generated.
 Constant evaluation supports typed integer operators and lazy logical/conditional
