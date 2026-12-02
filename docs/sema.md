@@ -34,7 +34,10 @@ Pointer assignment checks pointee compatibility and qualifiers, including the
 rejection of unsafe `T** -> const T**` conversions. Object pointers interoperate
 with `void*`; function pointers do not. Pointer arithmetic and indexing require
 complete object pointees. String literals have `char[N]` type, including the
-terminating zero; character literals have `int` type. Numeric suffixes and
+terminating zero; character literals have `int` type. Character-array
+initialization preserves the string's array type, infers omitted bounds, checks
+explicit capacity and permits omitting only the final zero on an exact fit.
+Compatible declarations share completed bounds; typedef types remain unchanged. Numeric suffixes and
 integer literal base participate in type selection within the lexer's value range.
 
 `sizeof` checks the operand without array/function decay or a top-level lvalue
@@ -76,7 +79,7 @@ does not yet establish complete C99 static-initializer legality. Tensorium globa
 operations and LLVM lowering are implemented for integer constant initializers,
 null pointer initializers, global scalar/array addresses, constant pointer
 offsets and zero-initialized objects. The shared AST address evaluator preserves
-array dimensions and validates bounds during emission. Aggregate initializers
+array dimensions and validates bounds during emission. Brace/designated aggregate initializers
 and static locals remain unfinished.
 
 The [global fixtures](../Tests/CodeGen/Globals/) include successful CodeGen,

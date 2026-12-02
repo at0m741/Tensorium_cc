@@ -26,9 +26,12 @@ memory uses the `tensorium_to_llvm` library and the
 Floating-point storage is supported by the dialect and lowering; the existing
 frontend's floating-point expressions/conversions remain limited. Integer
 operators and lazy expressions are covered by the [operator tests](../Tests/CodeGen/Operators/README.md).
-Array bounds must currently be positive integer literals, as required by the
-parser. Arrays are filled by assignments; brace/string aggregate initializers
-and variable-length arrays are not implemented. Neither are structs/unions,
+Explicit array bounds must currently be positive integer literals. Character
+arrays can infer an omitted bound from a narrow string initializer. Globals
+contain the initialized bytes directly; automatic arrays receive an independent
+complete-object copy at each execution of their declaration, with zero padding
+when needed. An exact character fit may omit the final zero. Brace aggregate
+initializers and variable-length arrays are not implemented. Neither are structs/unions,
 static local storage, function pointers, general explicit pointer casts,
 volatile or atomic accesses, or protected pointers. File-scope object support is
 described in [global objects](globals.md).

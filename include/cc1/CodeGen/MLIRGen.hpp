@@ -41,11 +41,17 @@ private:
   llvm::DenseMap<const Decl *, mlir::func::FuncOp> functions;
   llvm::DenseMap<const Decl *, const VarDecl *> globals;
   llvm::DenseMap<const StringLitExpr *, mlir::FlatSymbolRefAttr> stringLiterals;
+  llvm::DenseMap<mlir::StringAttr, mlir::FlatSymbolRefAttr> arrayInitializers;
   unsigned nextStringId = 0;
   LocalStorageAnalysis storageAnalysis;
 
   mlir::LogicalResult emitGlobals(const TranslationUnit &unit);
   mlir::FlatSymbolRefAttr getOrCreateStringGlobal(const StringLitExpr &literal);
+  mlir::FlatSymbolRefAttr createByteGlobal(mlir::StringAttr bytes,
+                                           const std::string &name);
+  mlir::StringAttr getStringArrayInitializer(const VarDecl &var);
+  mlir::LogicalResult emitStringArrayInitializer(const VarDecl &var,
+                                                 Address address);
   Address emitStringLiteral(const StringLitExpr &literal);
 
   Address createObjectStorage(mlir::func::FuncOp function, mlir::Type type,

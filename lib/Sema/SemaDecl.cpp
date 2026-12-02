@@ -138,9 +138,16 @@ bool Sema::declare(Decl *d, bool global) {
   }
   if (auto *v = dynamic_cast<VarDecl *>(d)) {
     v->isGlobal = global;
+    // Completing a variable's array must not change a typedef's shared type.
+    if (v->type->isArray()) {
+      auto *copy = types.make(Type::ARRAY);
+      *copy = *v->type;
+      v->type = copy;
+    }
     if (v->type->isVoid() || v->type->isFunction() ||
         (v->sc != StorageClass::EXTERN && !v->type->isComplete() &&
-         !(global && v->type->isArray() && v->type->arraySize < 0))) {
+         !(v->type->isArray() && v->type->arraySize < 0 &&
+           (global || v->init)))) {
       fail(v->loc,
            "variable '" + v->name + "' has incomplete or invalid object type");
       return false;
@@ -235,5 +242,12 @@ bool Sema::declare(Decl *d, bool global) {
   if (!(previous && d->type->isFunction() && !d->type->hasPrototype &&
         previous->type->hasPrototype))
     symbols.bind(d);
+  if (global)
+    if (auto *var = dynamic_cast<VarDecl *>(d))
+      if (var->type->isArray()) {
+        arrayDeclarations[var->canonicalDecl].push_back(var);
+        if (var->type->arraySize > 0)
+          completeArray(var, var->type->arraySize);
+      }
   return true;
 }

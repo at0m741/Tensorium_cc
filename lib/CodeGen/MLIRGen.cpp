@@ -24,6 +24,7 @@ MLIRGen::generate(const TranslationUnit &unit) {
 
   globals.clear();
   stringLiterals.clear();
+  arrayInitializers.clear();
   nextStringId = 0;
   builder.setInsertionPointToEnd(module->getBody());
   if (mlir::failed(emitGlobals(unit)))

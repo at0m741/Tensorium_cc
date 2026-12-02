@@ -18,10 +18,6 @@ mlir::LogicalResult MLIRGen::emitBlock(const CompoundStmt &block,
                              "automatic scalar local storage");
         return mlir::failure();
       }
-      if (var->type->isArray() && var->init) {
-        diag.error(var->loc, "MLIR array initialization is not supported yet");
-        return mlir::failure();
-      }
       mlir::Type type = lowerType(*var->type, var->loc);
       if (!type)
         return mlir::failure();
@@ -42,6 +38,11 @@ mlir::LogicalResult MLIRGen::emitBlock(const CompoundStmt &block,
       auto address = createObjectStorage(function, type, *var->type);
       storage[var] = address;
       if (var->init) {
+        if (var->type->isArray()) {
+          if (mlir::failed(emitStringArrayInitializer(*var, address)))
+            return mlir::failure();
+          continue;
+        }
         mlir::Value value = emitExpr(*var->init);
         if (!value)
           return mlir::failure();

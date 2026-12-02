@@ -42,7 +42,7 @@ Useful supported inputs include functions using integer calculations, `if`,
 Native fixtures cover pointer aliases, nested pointers, external pointer calls,
 SSA bindings, loop storage and a subset of global objects and static address
 initializers. Narrow string expressions now have static byte-array storage.
-Aggregate/string array initialization, records and broader library/ABI support
+Brace aggregate initialization, records and broader library/ABI support
 still block many otherwise small programs.
 
 ## Types, literals and expressions
@@ -54,7 +54,7 @@ still block many otherwise small programs.
 | `float`, `double`, `long double` | Partial | Float/double object storage and type lowering exist. Floating literals, arithmetic, comparisons and conversions are not generally generated; `long double` lowering is missing. |
 | `_Bool` | Partial internal support | A BOOL type and integer-to-BOOL conversion exist internally. Source `_Bool` syntax is not implemented. |
 | Complex types | Missing | No complete C99 complex type, expression or call support. |
-| Character and string literals | Supported narrow subset | Characters emit C `int` constants, including in global integer initializers. Strings have internal constant `char[N]` storage with exact bytes and a final zero. Simple, octal and hex byte escapes work; the preprocessor joins adjacent narrow strings. Global string-pointer initializers support symbolic addresses and constant offsets. Wide/multicharacter literals and array initialization from strings remain unfinished. |
+| Character and string literals | Supported narrow subset | Characters emit C `int` constants, including in global integer initializers. Strings have internal constant `char[N]` storage with exact bytes and a final zero. Simple, octal and hex byte escapes work; the preprocessor joins adjacent narrow strings. Global string-pointer initializers support symbolic addresses and constant offsets. Character arrays also accept string initializers with inferred bounds, optional omitted final zero and zero padding. Wide/multicharacter literals remain unfinished. |
 | Integer `+`, `-`, `*` | Supported | Generated with integer promotions/conversions from Sema. |
 | Integer `/`, `%`, bitwise operators and shifts | Supported | Signed/unsigned division, remainder and right shifts follow promoted operand types. Shift counts are normalized to the lhs width at the MLIR boundary. Unary `~` is generated after integer promotion. |
 | Simple assignment | Supported subset | Uses a typed lvalue address and stores a converted value. |
@@ -78,7 +78,7 @@ Primary sources:
 
 | Feature | Frontend | MLIR generation and remaining limits |
 | --- | --- | --- |
-| Automatic declarations and scalar initializers | Supported subset | Includes nested blocks, declaration identity and shadowing. Multiple declarators such as `int a, b;` are not parsed. |
+| Automatic declarations and scalar initializers | Supported subset | Includes nested blocks, declaration identity and shadowing. Character arrays can initialize from narrow strings with inferred or explicit bounds. Multiple declarators such as `int a, b;` are not parsed. |
 | `typedef` and basic qualifiers | Supported subset | Typedef resolution and `const` checks exist. `volatile` memory generation is rejected; `restrict` syntax/contracts remain missing. |
 | Function prototypes, definitions and recursion | Supported subset | Direct calls and function symbol canonicalization exist. See the known prototype-binding issue below. |
 | Function results | Supported subset | CodeGen accepts `int`/`unsigned int`, `long`/`unsigned long`, `long long`/`unsigned long long`, `void` and supported pointer results. Narrow integer result ABI attributes and floating results remain missing. |
@@ -87,11 +87,11 @@ Primary sources:
 | `inline` and old-style definitions | Missing complete support | C99 inline/linkage rules and old-style function definitions need implementation. |
 | `return`, `if`/`else`, `while`, `for`, `break`, `continue` | Supported subset | Integer and supported pointer conditions are emitted as CFG control flow. Floating conditions are not generated. |
 | `do`/`while`, `switch`/`case`, labels and `goto` | Missing syntax | AST node placeholders do not provide a parser, Sema or CodeGen implementation. |
-| File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array/string addresses, constant pointer offsets and zero-initialized objects lower to LLVM. Aggregate initializers remain missing. |
+| File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array/string addresses, constant pointer offsets, character-array string data and zero-initialized objects lower to LLVM. Brace aggregate initializers remain missing. |
 | Static local objects | Partial frontend | Persistent storage, initialization and CodeGen remain missing. |
 | Struct/union/enum definitions | Missing syntax | Forward tags exist, but definitions, enumerators and useful member access are unavailable. |
 | Record layout and aggregate ABI | Missing | Field offsets, bit-fields, flexible array members, aggregate copies and native argument/result classification need implementation. |
-| Aggregate and designated initializers | Missing | Brace initializers, array string initializers and C99 designated initialization are not implemented. |
+| Aggregate and designated initializers | Partial | One-dimensional character arrays accept string initializers. Brace initializers and C99 designated initialization are not implemented. |
 | Compound literals | Missing | C99 expressions such as `(struct Point){1, 2}` need syntax, type checking and storage semantics. |
 
 Primary sources:
@@ -106,7 +106,7 @@ Primary sources:
 | --- | --- | --- |
 | Typed local allocation, load and store | Supported | Tensorium represents object types before native lowering. |
 | Pointer variables and nested pointers | Supported subset | Includes address-taking, rebinding and pointer-valued storage. |
-| Fixed-size arrays and indexing | Supported subset | Includes multidimensional arrays, arrays of pointers and pointers to array rows. Bounds must be positive integer literals after preprocessing. |
+| Fixed-size arrays and indexing | Supported subset | Includes multidimensional arrays, arrays of pointers and pointers to array rows. Explicit bounds must be positive integer literals after preprocessing. An omitted bound can be inferred from a character-array string initializer. |
 | Pointer arithmetic and differences | Supported subset | Includes integer offsets, pointer `+=`/`-=`, element differences, nulls and supported comparisons. Normal C validity requirements still apply. |
 | `void *` and general pointer casts | Supported subset | Object pointers convert to/from void pointers using a typed dialect cast, including storage, globals and native calls. Void dereferences/arithmetic, qualifier drops and general explicit casts remain unsupported. |
 | Read-only parameter SSA bindings | Supported | Parameters that are neither written nor addressed remain entry arguments across CFG control flow. |
@@ -156,7 +156,7 @@ A generated symbolic attribute carries the typed path into LLVM initializer
 regions. The function-prototype symbol-binding issue has been fixed.
 
 Remaining work includes complete C99 constant-expression legality in Sema,
-`sizeof` in static initializers, aggregate/string initializers, static
+`sizeof` in static initializers, brace/designated aggregate initializers, static
 locals and broader tentative-definition/ABI
 coverage. [Global fixtures](../Tests/CodeGen/Globals/) now register emission,
 structure, rejection and native execution tests; their latest execution status
@@ -200,7 +200,7 @@ For the first practical multi-file C project:
 
 1. Extend global-object constant checking and aggregate initializers,
    including canonical symbols, initialization, reads/writes and linkage cases.
-2. Implement array/aggregate initialization forms, including string-initialized character arrays.
+2. Implement brace/designated array and record initialization forms.
 3. Extend the native driver with SDK/system include discovery and common build flags.
 4. Implement basic records, layout, member access and initialization.
 5. Extend pointer conversions, function signatures and library-call compatibility.

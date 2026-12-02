@@ -234,6 +234,11 @@ class Tests:
             result = self.run([self.directory / "write-strings"])
             assert result.stdout == "Hi\nHi\n", result.stdout
             assert result.stderr == "", result.stderr
+            self.driver(optimization, self.source("write_string_arrays.c"),
+                        "-o", "write-arrays")
+            result = self.run([self.directory / "write-arrays"])
+            assert result.stdout == "Hi\n" * 4, result.stdout
+            assert result.stderr == "", result.stderr
 
     def write_array(self):
         for optimization in ("-O0", "-O2"):

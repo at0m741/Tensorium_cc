@@ -22,10 +22,13 @@ private:
   std::unordered_map<std::string, Type *> tags;
   std::unordered_map<Decl *, FuncDecl *> definitions;
   std::unordered_map<const Decl *, const VarDecl *> globalObjectDefinitions;
+  std::unordered_map<const Decl *, std::vector<VarDecl *>> arrayDeclarations;
   FuncDecl *currentFunction = nullptr;
   unsigned loopDepth = 0;
 
   bool declare(Decl *decl, bool global);
+  bool initialize(VarDecl *var);
+  void completeArray(VarDecl *var, int size);
   void analyzeFunction(FuncDecl *fn);
   void analyzeBlock(CompoundStmt *block, bool nested = true);
   void analyzeNode(Node *node);

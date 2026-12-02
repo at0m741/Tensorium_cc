@@ -106,8 +106,7 @@ void Sema::analyzeNode(Node *node) {
   } else if (auto *d = dynamic_cast<Decl *>(node)) {
     if (declare(d, false))
       if (auto *v = dynamic_cast<VarDecl *>(d))
-        if (v->init && analyzeExpr(v->init))
-          convert(v->init, v->type, "initializer");
+        initialize(v);
   } else
     fail(node->loc, "unsupported statement in semantic analysis");
 }

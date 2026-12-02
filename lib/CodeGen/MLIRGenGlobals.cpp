@@ -34,8 +34,12 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
     mlir::Attribute initial;
     if (var.init) {
       auto *cast = dynamic_cast<const ImplicitCastExpr *>(var.init);
-      if (var.type->isPointer() && cast &&
-          cast->kind == ImplicitCastKind::NullToPointer) {
+      if (var.type->isArray()) {
+        initial = getStringArrayInitializer(var);
+        if (!initial)
+          return mlir::failure();
+      } else if (var.type->isPointer() && cast &&
+                 cast->kind == ImplicitCastKind::NullToPointer) {
         initial = builder.getUnitAttr();
       } else if (var.type->isPointer()) {
         auto address = evaluateAddressConstant(*var.init, target);
@@ -121,7 +125,10 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
                                       ? tensorium::GlobalLinkage::internal
                                       : tensorium::GlobalLinkage::external),
         initial,
-        var.type->quals.isConst ? builder.getUnitAttr() : mlir::UnitAttr{});
+        (var.type->quals.isConst ||
+         (var.type->isArray() && var.type->elemType->quals.isConst))
+            ? builder.getUnitAttr()
+            : mlir::UnitAttr{});
     // MLIR declarations are private symbols; native linkage stays external.
     if (!initial)
       global.setVisibility(mlir::SymbolTable::Visibility::Private);

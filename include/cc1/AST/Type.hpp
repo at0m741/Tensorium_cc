@@ -74,6 +74,9 @@ struct Type {
   bool isStruct() const { return kind == STRUCT; }
   bool isUnion() const { return kind == UNION; }
   bool isEnum() const { return kind == ENUM; }
+  bool isCharacter() const {
+    return kind == CHAR || kind == SCHAR || kind == UCHAR;
+  }
 
   bool isIntegral() const {
     return (kind >= BOOL && kind <= ULONGLONG) || kind == ENUM;

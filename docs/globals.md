@@ -137,8 +137,15 @@ internal byte-array symbols used by ordinary string expressions and writes
 `const char *p = "Hello"`, `char *tail = "Hello" + 2`, `void *p = "Hello"` and
 `char (*p)[6] = &"Hello"`. Initializing a const-qualified pointer preserves its
 constant marker independently of pointee qualifiers. There are no runtime
-initialization stores or constructor functions. Character array initialization
-from a string remains subsequent work.
+initialization stores or constructor functions.
+
+Character arrays also accept direct narrow string initializers. Their bytes are
+stored under the user-declared array symbol; no separate literal object is needed.
+Unknown bounds are inferred with room for a final zero. Explicit bounds may
+omit only that final zero, or provide extra zero-filled elements. Mutable arrays
+remain writable, while arrays of const characters receive the constant marker.
+Prior compatible declarations participate in bound completion. See the
+[character-array initializer tests](../Tests/CodeGen/Literals/README.md#character-arrays-initialized-by-strings).
 See the [literal test guide](../Tests/CodeGen/Literals/README.md).
 
 ## Remaining work
@@ -147,7 +154,7 @@ Complete C99 static-initializer legality checking in Sema is still missing.
 The current evaluator is called by CodeGen, so semantic-only checking can accept
 an initializer that emission rejects. Unsupported cases include `sizeof` in
 static initializers, floating initializers,
-aggregate/string initializers, volatile accesses and static local storage.
+brace/designated aggregate initializers, volatile accesses and static local storage.
 The native driver compiles and links multiple translation units; each frontend
 invocation handles one translation unit.
 

@@ -51,12 +51,42 @@ cover bounds, nonconstant offsets, pointer-variable reads, type mismatches and
 assignments to const pointers. Native tests cover multi-file linkage and `write`
 from global string pointers through both drivers, including `-O0` and `-O2`.
 
-Array initializers such as `char p[] = "Hello"` remain subsequent work. SDK
-headers and variadic calls remain separate work.
+## Character arrays initialized by strings
+
+Narrow strings initialize one-dimensional `char`, `signed char` and
+`unsigned char` arrays at file scope or in automatic storage. `char p[] = "Hello"`
+infers six elements. `char p[16] = "Hello"` fills the remaining elements with
+zeros. `char p[5] = "Hello"` is valid C99 and omits the final zero. Any smaller
+bound is diagnosed. Embedded zeros count toward the initializer's full length.
+Const-qualified element types retain their qualifiers.
+
+Sema preserves the literal array in the typed AST instead of decaying it to a
+pointer. A compatible prior declaration supplies an existing bound; an inferred
+bound completes earlier declarations of that object. Completion does not change
+a typedef's shared incomplete-array type. `SemaInit.cpp` owns initializer checks
+and array completion for both file-scope and local declarations.
+
+Global arrays store their bytes directly under the declared object symbol.
+Automatic arrays use independent entry-block storage and receive a complete
+array load/store copy at the declaration. Equal local initializer byte sequences
+share internal constant copy templates, separately from observable literal
+objects. Copying is repeated when the declaration is executed in a loop; padding
+is reset too. Large initializers do not expand into per-byte MLIR operations.
+The existing Tensorium complete-object load/store operations lower to LLVM
+aggregate copies. No new dialect operation or optimization pass is required.
+
+`sema_string_arrays` reads real C fixtures and checks all target presets without
+MLIR. `ArrayStringIRTests.cpp` checks global bytes, constness, independent local
+storage, template reuse, copy placement, large-copy shape and LLVM conversion.
+Native cases cover mutations, loops, redeclarations, typedef bounds, unsigned
+bytes, cross-file arrays and `write` at `-O0` and `-O2`.
+
+Brace/designated initializers, general aggregate copies, static local storage,
+wide strings, SDK headers and variadic calls remain separate work.
 
 ```sh
 cmake --build "$HOME/Developer/build/tensorium-llvm24" -j 2 &&
 ctest --test-dir "$HOME/Developer/build/tensorium-llvm24" \
-  -R 'literal|global_bytes|ast_constant_expr|preprocessor|diagnostics' \
+  -R 'literal|global_bytes|sema_string_arrays|ast_constant_expr|preprocessor|diagnostics' \
   --output-on-failure
 ```

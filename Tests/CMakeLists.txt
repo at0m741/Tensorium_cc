@@ -18,6 +18,13 @@ target_link_libraries(cc1_address_constant_tests PRIVATE
   cc1_parse cc1_sema cc1_project_options cc1_warnings)
 add_test(NAME ast_address_constant COMMAND cc1_address_constant_tests)
 
+add_executable(cc1_string_array_sema_tests Sema/StringArrayTests.cpp)
+target_compile_definitions(cc1_string_array_sema_tests PRIVATE
+  CC1_STRING_ARRAY_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/CodeGen/Literals")
+target_link_libraries(cc1_string_array_sema_tests PRIVATE
+  cc1_parse cc1_sema cc1_project_options cc1_warnings)
+add_test(NAME sema_string_arrays COMMAND cc1_string_array_sema_tests)
+
 add_executable(cc1_literal_lexer_tests Lex/LiteralTests.cpp)
 target_compile_definitions(cc1_literal_lexer_tests PRIVATE
   CC1_LITERAL_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/CodeGen/Literals")

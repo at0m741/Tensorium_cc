@@ -13,6 +13,7 @@ bool Sema::analyze(TranslationUnit &unit) {
   tags.clear();
   definitions.clear();
   globalObjectDefinitions.clear();
+  arrayDeclarations.clear();
 
   for (auto *d : unit.decls) {
     if (!declare(d, true))
@@ -21,8 +22,7 @@ bool Sema::analyze(TranslationUnit &unit) {
       if (fn->body)
         analyzeFunction(fn);
     } else if (auto *v = dynamic_cast<VarDecl *>(d)) {
-      if (v->init && analyzeExpr(v->init))
-        convert(v->init, v->type, "initializer");
+      initialize(v);
     }
   }
   // C completes an otherwise incomplete tentative array definition to one
@@ -31,7 +31,7 @@ bool Sema::analyze(TranslationUnit &unit) {
     if (auto *v = dynamic_cast<VarDecl *>(d))
       if (v->sc != StorageClass::EXTERN && v->type->isArray() &&
           v->type->arraySize < 0)
-        v->type->arraySize = 1;
+        completeArray(v, 1);
   return !diag.hasErrors();
 }
 
