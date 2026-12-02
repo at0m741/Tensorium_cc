@@ -11,6 +11,20 @@ target_link_libraries(cc1_constant_expr_tests PRIVATE
   cc1_ast cc1_project_options cc1_warnings)
 add_test(NAME ast_constant_expr COMMAND cc1_constant_expr_tests)
 
+add_executable(cc1_address_constant_tests AST/AddressConstantTests.cpp)
+target_compile_definitions(cc1_address_constant_tests PRIVATE
+  CC1_ADDRESS_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/AST/fixtures/address_constants")
+target_link_libraries(cc1_address_constant_tests PRIVATE
+  cc1_parse cc1_sema cc1_project_options cc1_warnings)
+add_test(NAME ast_address_constant COMMAND cc1_address_constant_tests)
+
+add_executable(cc1_literal_lexer_tests Lex/LiteralTests.cpp)
+target_compile_definitions(cc1_literal_lexer_tests PRIVATE
+  CC1_LITERAL_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/CodeGen/Literals")
+target_link_libraries(cc1_literal_lexer_tests PRIVATE
+  cc1_lex cc1_project_options cc1_warnings)
+add_test(NAME literal_lexer COMMAND cc1_literal_lexer_tests)
+
 add_executable(cc1_frontend_tests Frontend/FrontendTests.cpp)
 target_compile_definitions(cc1_frontend_tests
   PRIVATE CC1_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Tests"
@@ -243,5 +257,6 @@ if(CC1_ENABLE_MLIR)
   add_subdirectory(CodeGen/SSA)
   add_subdirectory(CodeGen/Globals)
   add_subdirectory(CodeGen/Operators)
+  add_subdirectory(CodeGen/Literals)
   add_subdirectory(Driver)
 endif()

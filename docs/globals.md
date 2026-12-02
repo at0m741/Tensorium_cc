@@ -112,6 +112,29 @@ bypasses intermediate array bounds. The native driver integration fixture
 array slices, nested-array element addresses and final one-past pointers through
 both driver commands at `-O0` and `-O2`.
 
+## Byte-array initializers and string literals
+
+A string `initial_value` on `tensorium.global` defines exactly the bytes of a
+one-dimensional `!tensorium.array<N, i8>`. The byte count must equal `N`; the
+dialect adds neither padding nor a terminator. Embedded zeros remain part of the
+attribute. This form can represent arbitrary byte data, independently of C.
+
+CC1 uses this representation for narrow string literals. It appends one final
+zero, emits an internal constant global with a generated non-C symbol name, and
+obtains its address through `tensorium.get_global` and array decay. Storage is
+module-wide, including for literals evaluated inside loops. Literal occurrences
+are separate objects; identical contents are not pooled. LLVM lowering preserves
+the string attribute directly as an LLVM global byte-array initializer.
+
+Character literals also participate in the target-width integer constant
+evaluator. The address evaluator now identifies a string literal as a distinct
+AST-owned static-storage root, alongside file-scope objects. Array decay,
+constant offsets, addresses of elements and final one-past pointers reuse the
+existing typed path and bounds checks, including the terminating zero. No MLIR
+symbols are created by this evaluation. Mapping literal roots to global pointer
+initializers and character array initialization remain subsequent frontend work.
+See the [literal test guide](../Tests/CodeGen/Literals/README.md).
+
 ## Remaining work
 
 Complete C99 static-initializer legality checking in Sema is still missing.

@@ -76,6 +76,15 @@ mlir::LogicalResult tensorium::GlobalOp::verify() {
   }
   if (mlir::isa<mlir::UnitAttr>(*initial))
     return mlir::success();
+  if (auto bytes = mlir::dyn_cast<mlir::StringAttr>(*initial)) {
+    auto array = mlir::dyn_cast<ArrayType>(type);
+    if (!array || !array.getElementType().isInteger(8))
+      return emitOpError(
+          "byte initializer requires a one-dimensional i8 array");
+    if (static_cast<uint64_t>(array.getSize()) != bytes.getValue().size())
+      return emitOpError("byte initializer length must match the array extent");
+    return mlir::success();
+  }
   if (mlir::isa<GlobalAddressAttr>(*initial)) {
     if (!mlir::isa<PtrType>(type))
       return emitOpError(

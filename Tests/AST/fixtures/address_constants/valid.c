@@ -1,0 +1,18 @@
+int object;
+int array[4];
+int *object_address = &object;
+int *array_address = array + 2;
+const char *literal = "Hello";
+char *offset = "Hello" + 2;
+char *terminator = &"Hello"[5];
+char *one_past = "Hello" + 6;
+char *empty = "";
+char *empty_past = "" + 1;
+char *embedded = "A\0B" + 2;
+void *erased = "Hello" + 1;
+char (*whole)[6] = &"Hello";
+char (*whole_past)[6] = &"Hello" + 1;
+char *rewind = ("Hello" + 6) - 6;
+char *swapped = 2 + "Hello";
+char *cancel_dereference = &*("Hello" + 6);
+char *same_contents = "Hello";

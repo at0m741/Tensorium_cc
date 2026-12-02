@@ -45,6 +45,7 @@ private:
   std::optional<Token> skipWhiteSpaceAndComments();
   Token lexIdent();
   Token lexNumber();
+  std::optional<Token> lexLiteralByte(char &value);
   Token lexChar();
   Token lexString();
   Token lexPunct();

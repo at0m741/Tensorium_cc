@@ -46,7 +46,10 @@ in `TensoriumGlobalOps.td`. `TensoriumEnums.td` generates typed pointer predicat
 and global linkage attributes. Integer and zero initializers lower to LLVM
 globals; symbol references lower to LLVM addresses. `TensoriumAttrs.td` defines
 `GlobalAddressAttr` for static pointer initializers, lowered to LLVM address
-initializer regions without runtime code. See [global object support](globals.md).
+initializer regions without runtime code. Exact byte-array initializers also
+use `tensorium.global`; CC1 emits narrow string literals as internal constant
+arrays, including their terminating zero, and LLVM preserves the bytes. See
+[global object support](globals.md) and the [literal tests](../Tests/CodeGen/Literals/README.md).
 
 `Tensorium_VoidType` and `Tensorium_PtrCastOp` represent incomplete void
 pointees and address-preserving object/void-pointer conversions. Verifiers reject

@@ -9,6 +9,9 @@ def Tensorium_GlobalOp : Tensorium_Op<"global", [Symbol,
     a zero-initialized definition. An integer attribute defines an integer
     object with that value. Internal linkage requires a definition.
     A global_address attribute defines a pointer to the referenced global.
+    A string initial_value defines the exact bytes of a one-dimensional i8
+    array, including any embedded or trailing zero bytes. Its byte length must
+    match the array extent. No terminator or padding is added by the dialect.
     Writing through a pointer to a constant definition is undefined.
     Linkage describes native linkage, independently of MLIR symbol visibility.
     Declarations require non-public MLIR symbol visibility, normally private,

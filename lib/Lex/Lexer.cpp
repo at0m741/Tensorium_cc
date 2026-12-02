@@ -1,6 +1,7 @@
 #include "cc1/Lex/Lexer.hpp"
 #include "cc1/Lex/Token.hpp"
 #include <cctype>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -162,121 +163,130 @@ Token Lexer::lexNumber() {
   return tok;
 }
 
-Token Lexer::lexChar() {
-  SourceLoc tmp = loc();
-  std::string s;
-  char val = 0;
-
+std::optional<Token> Lexer::lexLiteralByte(char &value) {
+  if (cur() != '\\') {
+    value = advance();
+    return std::nullopt;
+  }
+  SourceLoc escape = loc();
+  const size_t start = _pos;
   advance();
-
-  if (cur() == '\0' || cur() == '\n')
-    return Error("unterminated character literal", tmp);
-
-  if (cur() == '\\') {
-    SourceLoc escape = loc();
-    s += advance(); // '\'
-    switch (cur()) {
-    case 'n':
-      val = '\n';
-      s += advance();
-      break;
-    case 't':
-      val = '\t';
-      s += advance();
-      break;
-    case 'r':
-      val = '\r';
-      s += advance();
-      break;
-    case '0':
-      val = '\0';
-      s += advance();
-      break;
-    case '\\':
-      val = '\\';
-      s += advance();
-      break;
-    case '\'':
-      val = '\'';
-      s += advance();
-      break;
-    case '"':
-      val = '"';
-      s += advance();
-      break;
-    default:
+  switch (cur()) {
+  case 'a':
+    value = '\a';
+    break;
+  case 'b':
+    value = '\b';
+    break;
+  case 'f':
+    value = '\f';
+    break;
+  case 'n':
+    value = '\n';
+    break;
+  case 'r':
+    value = '\r';
+    break;
+  case 't':
+    value = '\t';
+    break;
+  case 'v':
+    value = '\v';
+    break;
+  case '\\':
+    value = '\\';
+    break;
+  case '\'':
+    value = '\'';
+    break;
+  case '"':
+    value = '"';
+    break;
+  case '?':
+    value = '?';
+    break;
+  default: {
+    unsigned base = 8;
+    unsigned maxDigits = 3;
+    if (cur() == 'x') {
+      base = 16;
+      maxDigits = std::numeric_limits<unsigned>::max();
+      advance();
+    } else if (cur() < '0' || cur() > '7') {
       return Error("invalid escape sequence", escape, 2);
     }
-  } else {
-    val = cur();
-    s += advance();
+    unsigned number = 0;
+    unsigned digits = 0;
+    bool overflow = false;
+    while (digits < maxDigits) {
+      char c = cur();
+      unsigned digit =
+          c >= '0' && c <= '9'   ? static_cast<unsigned>(c - '0')
+          : c >= 'a' && c <= 'f' ? static_cast<unsigned>(c - 'a' + 10)
+          : c >= 'A' && c <= 'F' ? static_cast<unsigned>(c - 'A' + 10)
+                                 : 16;
+      if (digit >= base)
+        break;
+      // Saturate on overflow so arbitrarily long hex escapes cannot wrap.
+      overflow |= number > (255U - digit) / base;
+      if (!overflow)
+        number = number * base + digit;
+      ++digits;
+      advance();
+    }
+    if (!digits)
+      return Error("hex escape requires at least one hexadecimal digit", escape,
+                   _pos - start);
+    if (overflow)
+      return Error("escape sequence is out of range for an 8-bit character",
+                   escape, _pos - start);
+    value = static_cast<char>(number);
+    return std::nullopt;
   }
+  }
+  advance();
+  return std::nullopt;
+}
 
+Token Lexer::lexChar() {
+  SourceLoc tmp = loc();
+  advance();
+  const size_t contentStart = _pos;
+  if (cur() == '\0' || cur() == '\n')
+    return Error("unterminated character literal", tmp);
+  if (cur() == '\'')
+    return Error("empty character literal", tmp, 2);
+  char value;
+  if (auto error = lexLiteralByte(value))
+    return *error;
   if (cur() != '\'')
     return Error("unterminated character literal", tmp);
+  const std::string text = _src.substr(contentStart, _pos - contentStart);
   advance();
-
-  Token tok(TokenKind::CHAR_LIT, s, tmp);
-  tok.char_val = val;
+  Token tok(TokenKind::CHAR_LIT, text, tmp);
+  tok.char_val = value;
   return tok;
 }
 
 Token Lexer::lexString() {
   SourceLoc tmp = loc();
-  std::string s;
+  std::string bytes;
   advance();
   const size_t contentStart = _pos;
-
   while (_pos < _src.size() && cur() != '"') {
     if (cur() == '\0' || cur() == '\n')
       return Error("unterminated string literal", tmp);
-    if (cur() == '\\') {
-      SourceLoc escape = loc();
-      advance();
-      switch (cur()) {
-      case 'n':
-        s += '\n';
-        advance();
-        break;
-      case 't':
-        s += '\t';
-        advance();
-        break;
-      case 'r':
-        s += '\r';
-        advance();
-        break;
-      case '0':
-        s += '\0';
-        advance();
-        break;
-      case '\\':
-        s += '\\';
-        advance();
-        break;
-      case '"':
-        s += '"';
-        advance();
-        break;
-      case '\'':
-        s += '\'';
-        advance();
-        break;
-      default:
-        return Error("invalid escape sequence", escape, 2);
-      }
-    } else {
-      s += advance();
-    }
+    char value;
+    if (auto error = lexLiteralByte(value))
+      return *error;
+    bytes.push_back(value);
   }
-
   if (cur() != '"')
     return Error("unterminated string literal", tmp);
   const std::string text = _src.substr(contentStart, _pos - contentStart);
   advance();
-
   Token tok(TokenKind::STRING_LIT, text, tmp);
-  tok.str_val = std::move(s);
+  tok.str_val = std::move(bytes);
   return tok;
 }
 

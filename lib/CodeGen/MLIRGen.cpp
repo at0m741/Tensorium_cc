@@ -23,6 +23,8 @@ MLIRGen::generate(const TranslationUnit &unit) {
                                   builder.getStringAttr(target.triple));
 
   globals.clear();
+  stringLiterals.clear();
+  nextStringId = 0;
   builder.setInsertionPointToEnd(module->getBody());
   if (mlir::failed(emitGlobals(unit)))
     return {};

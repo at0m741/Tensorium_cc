@@ -41,8 +41,9 @@ Useful supported inputs include functions using integer calculations, `if`,
 `while`, `for`, local variables, fixed-size arrays and typed pointer operations.
 Native fixtures cover pointer aliases, nested pointers, external pointer calls,
 SSA bindings, loop storage and a subset of global objects and static address
-initializers. Strings, records and broader library/ABI support still block many
-otherwise small programs.
+initializers. Narrow string expressions now have static byte-array storage.
+Aggregate/string array initialization, records and broader library/ABI support
+still block many otherwise small programs.
 
 ## Types, literals and expressions
 
@@ -53,7 +54,7 @@ otherwise small programs.
 | `float`, `double`, `long double` | Partial | Float/double object storage and type lowering exist. Floating literals, arithmetic, comparisons and conversions are not generally generated; `long double` lowering is missing. |
 | `_Bool` | Partial internal support | A BOOL type and integer-to-BOOL conversion exist internally. Source `_Bool` syntax is not implemented. |
 | Complex types | Missing | No complete C99 complex type, expression or call support. |
-| Character and string literals | Basic literals parsed and typed | Character literal emission and string object storage are missing. Wide literals and adjacent string concatenation need additional frontend work. |
+| Character and string literals | Supported narrow subset | Characters emit C `int` constants, including in global integer initializers. Strings have internal constant `char[N]` storage with exact bytes and a final zero. Simple, octal and hex byte escapes work; the preprocessor joins adjacent narrow strings. Wide/multicharacter literals, array initialization from strings and global pointer initialization from strings remain unfinished. |
 | Integer `+`, `-`, `*` | Supported | Generated with integer promotions/conversions from Sema. |
 | Integer `/`, `%`, bitwise operators and shifts | Supported | Signed/unsigned division, remainder and right shifts follow promoted operand types. Shift counts are normalized to the lhs width at the MLIR boundary. Unary `~` is generated after integer promotion. |
 | Simple assignment | Supported subset | Uses a typed lvalue address and stores a converted value. |
@@ -176,6 +177,8 @@ Available suites include:
   differential macro-expansion checks against Clang.
 - [Raw MLIR generation tests](../Tests/CodeGen/MLIRGenTests.cpp) and
   [storage analysis tests](../Tests/CodeGen/LocalStorageAnalysisTests.cpp).
+- [Narrow character and string programs](../Tests/CodeGen/Literals/README.md),
+  with exact-byte storage, target lowering, escapes and loop lifetime checks.
 - [Integer and lazy-expression programs](../Tests/CodeGen/Operators/README.md),
   with raw IR checks on LP64/ILP32, native execution and static rejection cases.
 - [Real C memory programs](../Tests/CodeGen/Memory/README.md) and
@@ -197,7 +200,7 @@ For the first practical multi-file C project:
 
 1. Extend global-object constant checking and aggregate initializers,
    including canonical symbols, initialization, reads/writes and linkage cases.
-2. Generate character/string literals and common array initialization forms.
+2. Extend string-address initializers and implement array/aggregate initialization forms.
 3. Extend the native driver with SDK/system include discovery and common build flags.
 4. Implement basic records, layout, member access and initialization.
 5. Extend pointer conversions, function signatures and library-call compatibility.

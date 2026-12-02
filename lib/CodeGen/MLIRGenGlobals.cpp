@@ -39,7 +39,9 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
         initial = builder.getUnitAttr();
       } else if (var.type->isPointer()) {
         auto address = evaluateAddressConstant(*var.init, target);
-        if (!address.value) {
+        // Literal roots are recognized by the AST evaluator; mapping them to
+        // module symbols is a separate generation step.
+        if (!address.value || !address.value->getObject()) {
           const char *message =
               "global pointer initializer requires a global object address "
               "or a null pointer constant";
@@ -54,9 +56,9 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
           return mlir::failure();
         }
         const auto &constant = *address.value;
-        const Decl *key = constant.object->canonicalDecl
-                              ? constant.object->canonicalDecl
-                              : constant.object;
+        const auto *object = constant.getObject();
+        const Decl *key =
+            object->canonicalDecl ? object->canonicalDecl : object;
         auto referenced = globals.find(key);
         if (referenced == globals.end()) {
           diag.error(var.init->loc,

@@ -68,6 +68,8 @@ private:
   }
 
   std::optional<State> lvalue(const Expr &expr) {
+    if (auto *literal = dynamic_cast<const StringLitExpr *>(&expr))
+      return State{AddressConstant{literal, literal->type, {}}};
     if (auto *reference = dynamic_cast<const IdentExpr *>(&expr)) {
       auto *object = dynamic_cast<const VarDecl *>(reference->decl);
       if (object && object->isGlobal && object->type)

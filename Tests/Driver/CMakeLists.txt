@@ -27,7 +27,7 @@ if(Python3_Interpreter_FOUND AND CC1_MLIR_TRANSLATE AND CC1_RUNTIME_CLANG)
   endfunction()
   foreach(executable IN ITEMS cc1 tensoriumcc)
     foreach(case IN ITEMS multi_source object_link assembly default_outputs paths
-                          errors failures help optimization preflight sibling_tools operators)
+                          errors failures help optimization preflight sibling_tools operators literals)
       cc1_add_driver_case(${executable} ${case})
     endforeach()
     if(CC1_DRIVER_AR)

@@ -59,6 +59,8 @@ IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
   };
   if (auto *literal = dynamic_cast<const IntLitExpr *>(&expr))
     return result(static_cast<std::uint64_t>(literal->val));
+  if (auto *literal = dynamic_cast<const CharLitExpr *>(&expr))
+    return result(static_cast<std::uint64_t>(literal->value()));
   if (auto *cast = dynamic_cast<const ImplicitCastExpr *>(&expr)) {
     if (cast->kind != ImplicitCastKind::Arithmetic)
       return {{}, ConstantEvalError::NotConstant};

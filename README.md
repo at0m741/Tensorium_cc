@@ -51,8 +51,11 @@ build-mlir/cc1 Tests/Driver/fixtures/write.c -o /tmp/write-example
 /tmp/write-example
 ```
 
-This example uses a manual LP64 POSIX declaration; SDK headers and string-literal
-emission remain unfinished. See [the write example](docs/driver.md#native-write-example).
+This example uses a manual LP64 POSIX declaration; SDK-header integration remains
+unfinished. Narrow character literals and string-literal storage are implemented
+through constant byte-array globals. See the
+[literal test guide](Tests/CodeGen/Literals/README.md) and
+[the write example](docs/driver.md#native-write-example).
 
 `--emit-mlir` emits Tensorium memory operations alongside `arith`, `cf` and
 `func`. For C object memory, including stored pointers and fixed-size arrays,

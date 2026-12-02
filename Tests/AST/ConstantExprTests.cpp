@@ -142,6 +142,16 @@ int main() {
     expect(!evaluated.value &&
            evaluated.error == ConstantEvalError::DivisionByZero);
 
+    Type intType(Type::INT);
+    CharLitExpr character;
+    character.type = &intType;
+    character.val = 'A';
+    auto code = evaluateIntegerConstant(character, TargetInfo::i386());
+    expect(code.value && code.value->bitWidth == 32 && code.value->bits == 65);
+    character.val = static_cast<char>(255);
+    code = evaluateIntegerConstant(character, TargetInfo::x86_64());
+    expect(code.value && code.value->bits == 4294967295ULL);
+
     IdentExpr object;
     object.type = &longType;
     expect(!evaluateIntegerConstant(object, TargetInfo::x86_64()).value);

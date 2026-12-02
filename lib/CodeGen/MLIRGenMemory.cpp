@@ -24,6 +24,8 @@ Address MLIRGen::createObjectStorage(mlir::func::FuncOp function,
 }
 
 Address MLIRGen::emitLValue(const Expr &expr) {
+  if (auto *literal = dynamic_cast<const StringLitExpr *>(&expr))
+    return emitStringLiteral(*literal);
   if (auto *index = dynamic_cast<const IndexExpr *>(&expr)) {
     const Expr *pointer = index->base;
     const Expr *offset = index->index;

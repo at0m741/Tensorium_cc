@@ -29,6 +29,12 @@ tensorium_add_llvm_fixture(invalid_predicate 1 "enum values for attribute 'predi
 tensorium_add_llvm_fixture(type_metadata 1 "unsupported type-valued metadata")
 
 tensorium_add_llvm_fixture(globals 0)
+tensorium_add_llvm_fixture(global_bytes32 0)
+tensorium_add_llvm_fixture(global_bytes64 0)
+tensorium_add_llvm_fixture(global_bytes_length 1 "byte initializer length must match")
+foreach(FIXTURE IN ITEMS element scalar nested)
+  tensorium_add_llvm_fixture(global_bytes_${FIXTURE} 1 "byte initializer requires a one-dimensional i8 array")
+endforeach()
 tensorium_add_llvm_fixture(predicates 0)
 tensorium_add_llvm_fixture(global_missing 1 "undefined Tensorium global")
 tensorium_add_llvm_fixture(global_type 1 "does not match the global object type")

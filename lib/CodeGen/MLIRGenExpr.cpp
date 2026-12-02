@@ -75,6 +75,14 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
     Address address = emitLValue(expr);
     return address ? emitLoad(address) : mlir::Value{};
   }
+  if (auto *literal = dynamic_cast<const CharLitExpr *>(&expr)) {
+    auto type = lowerType(*literal->type, literal->loc);
+    return type ? createOp<mlir::arith::ConstantOp>(
+                      builder, builder.getUnknownLoc(),
+                      builder.getIntegerAttr(type, literal->value()))
+                      .getResult()
+                : mlir::Value{};
+  }
   if (auto *literal = dynamic_cast<const IntLitExpr *>(&expr)) {
     if (literal->type && literal->type->isIntegral()) {
       mlir::Type type = lowerType(*literal->type, literal->loc);

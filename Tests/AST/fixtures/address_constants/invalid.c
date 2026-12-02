@@ -1,0 +1,16 @@
+int count;
+char *before_start = "Hello" - 1;
+char *after_end = "Hello" + 7;
+char *empty_after_end = "" + 2;
+char *embedded_after_end = "A\0B" + 5;
+char *intermediate_escape = ("Hello" + 7) - 1;
+char *whole_before = *(&"Hello" - 1);
+char *whole_after = *(&"Hello" + 2);
+char *whole_one_past = *(&"Hello" + 1);
+char *invalid_count = "Hello" + count;
+char *overflow_count = "Hello" + (2147483647 + 1);
+char *huge_count = "Hello" + (1ULL << 63);
+char *source = "Hello";
+char *pointer_read = source;
+char *get_pointer(void);
+char *function_call = get_pointer();

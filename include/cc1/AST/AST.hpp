@@ -29,6 +29,11 @@ struct FloatLitExpr : Expr {
 };
 struct CharLitExpr : Expr {
   char val;
+  // Match the compiler's signed 8-bit plain-char convention on every host.
+  int value() const {
+    auto byte = static_cast<unsigned char>(val);
+    return byte < 128 ? byte : static_cast<int>(byte) - 256;
+  }
 };
 struct StringLitExpr : Expr {
   std::string val;

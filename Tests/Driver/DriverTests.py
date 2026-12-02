@@ -57,6 +57,12 @@ class Tests:
             self.driver("-O2", source, "-o", "operators")
             self.run([self.directory / "operators"])
 
+    def literals(self):
+        fixtures = self.fixtures.parent.parent / "CodeGen" / "Literals" / "valid"
+        for source in sorted(fixtures.glob("*.c")):
+            self.driver("-O2", source, "-o", "literals")
+            self.run([self.directory / "literals"])
+
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")
         assert (self.directory / "helper.o").stat().st_size > 0
