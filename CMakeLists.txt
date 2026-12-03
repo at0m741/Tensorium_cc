@@ -43,6 +43,7 @@ cc1_add_module(cc1_basic
 )
 cc1_add_module(cc1_ast
   lib/AST/Type.cpp
+  lib/AST/RecordDecl.cpp
   lib/AST/ASTDump.cpp
   lib/AST/ConstantExpr.cpp
   lib/AST/AddressConstant.cpp

@@ -278,11 +278,10 @@ Type *Sema::analyzeExpr(Expr *&expr) {
     }
     if (!(base->isStruct() || base->isUnion()) || !base->isComplete())
       return fail(m->loc, "member access requires a complete struct or union");
-    auto field =
-        std::find_if(base->fields.begin(), base->fields.end(),
-                     [&](const Type::Field &f) { return f.name == m->member; });
-    if (field == base->fields.end())
+    auto *field = base->getRecordDecl()->findField(m->member);
+    if (!field)
       return fail(m->loc, "no member named '" + m->member + "'");
+    m->field = field;
     Qualifiers q{base->quals.isConst || field->type->quals.isConst,
                  base->quals.isVolatile || field->type->quals.isVolatile};
     result = types.qualified(field->type, q);

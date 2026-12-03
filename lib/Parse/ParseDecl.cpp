@@ -45,21 +45,21 @@ Decl *Parser::parseDecl(bool global) {
 
   if (name.empty()) {
     expect(TokenKind::SEMICOLON, "expected ';'");
-    if (_diag.hasErrors() || full != base || base->tag.empty())
+    if (_diag.hasErrors() || full != base || base->tagName().empty())
       return nullptr;
 
     Decl *decl = nullptr;
     if (base->kind == Type::STRUCT)
-      decl = ast.create<StructDecl>();
+      decl = base->recordDecl;
     else if (base->kind == Type::UNION)
-      decl = ast.create<UnionDecl>();
+      decl = base->recordDecl;
     else if (base->kind == Type::ENUM)
       decl = ast.create<EnumDecl>();
     else
       return nullptr;
 
     decl->loc = loc;
-    decl->name = base->tag;
+    decl->name = base->tagName();
     decl->type = base;
     return decl;
   }
@@ -421,12 +421,17 @@ VarDecl *Parser::parseVarDecl(Type *baseType, const std::string &name,
 }
 Type *Parser::parseStructOrUnion() {
   bool isStruct = check(TokenKind::KW_STRUCT);
+  SourceLoc loc = _cur.loc;
   advance();
 
-  Type *t = types.make(isStruct ? Type::STRUCT : Type::UNION);
+  RecordDecl *declaration = isStruct
+      ? static_cast<RecordDecl *>(ast.create<StructDecl>())
+      : static_cast<RecordDecl *>(ast.create<UnionDecl>());
+  declaration->loc = loc;
+  Type *t = types.recordType(declaration);
 
   if (check(TokenKind::IDENT)) {
-    t->tag = _cur.text;
+    declaration->name = _cur.text;
     advance();
   }
 

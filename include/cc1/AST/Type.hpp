@@ -5,6 +5,7 @@
 #include <vector>
 
 struct TargetInfo;
+struct RecordDecl;
 
 struct Qualifiers {
   bool isConst = false;
@@ -52,13 +53,12 @@ struct Type {
   bool variadic = false;
   bool hasPrototype = true;
 
-  struct Field {
-    std::string name;
-    Type *type = nullptr;
-    int offset = 0;
-    int bitWidth = -1;
-  };
-  std::vector<Field> fields;
+  // Record types share declaration identity, including through qualification.
+  RecordDecl *recordDecl = nullptr;
+  RecordDecl *getRecordDecl() const;
+  const std::string &tagName() const;
+
+  // Enum metadata. Record names and completeness belong to RecordDecl.
   std::string tag;
   bool defined = false;
 
@@ -96,15 +96,7 @@ struct Type {
            kind == ULONGLONG;
   }
 
-  bool isComplete() const {
-    if (kind == VOID || kind == FUNCTION)
-      return false;
-    if (kind == ARRAY)
-      return arraySize > 0 && elemType && elemType->isComplete();
-    if ((kind == STRUCT || kind == UNION || kind == ENUM) && !defined)
-      return false;
-    return true;
-  }
+  bool isComplete() const;
 
   int sizeOf(const TargetInfo &ti) const;
   int alignOf(const TargetInfo &ti) const;
@@ -133,6 +125,7 @@ struct TypePool {
   Type *floatTy() { return make(Type::FLOAT); }
   Type *shortTy() { return make(Type::SHORT); }
   Type *ulongTy() { return make(Type::ULONG); }
+  Type *recordType(RecordDecl *declaration);
   Type *ptrTo(Type *t) {
     Type *ptr = make(Type::POINTER);
     ptr->pointee = t;

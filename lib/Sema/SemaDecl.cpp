@@ -36,6 +36,7 @@ bool Sema::compatible(Type *a, Type *b, bool ignoreQuals) const {
     return true;
   case Type::STRUCT:
   case Type::UNION:
+    return a->getRecordDecl() && a->getRecordDecl() == b->getRecordDecl();
   case Type::ENUM:
     return a == b || (!a->tag.empty() && a->tag == b->tag);
   default:
@@ -52,14 +53,16 @@ Type *Sema::normalizeType(Type *t, SourceLoc loc) {
   case Type::STRUCT:
   case Type::UNION:
   case Type::ENUM: {
-    if (t->tag.empty())
+    const auto &name = t->tagName();
+    if (name.empty())
       return t;
-    auto inserted = tags.emplace(t->tag, t);
+    auto inserted = tags.emplace(name, t);
     Type *canonical = inserted.first->second;
     if (canonical->kind != t->kind)
-      fail(loc, "conflicting tag kind for '" + t->tag + "'");
-    // Record bodies are not parsed yet. Reuse the tag's identity for
-    // references.
+      return fail(loc, "conflicting tag kind for '" + name + "'");
+    if (t->recordDecl &&
+        !t->recordDecl->redeclare(*canonical->getRecordDecl()))
+      return fail(loc, "conflicting record identity for '" + name + "'");
     return canonical->quals == t->quals ? canonical
                                         : types.qualified(canonical, t->quals);
   }
@@ -131,8 +134,11 @@ bool Sema::declare(Decl *d, bool global) {
   d->type = normalizeType(d->type, d->loc);
   if (!validateType(d->type, d->loc))
     return false;
-  if (dynamic_cast<StructDecl *>(d) || dynamic_cast<UnionDecl *>(d) ||
-      dynamic_cast<EnumDecl *>(d)) {
+  if (auto *record = dynamic_cast<RecordDecl *>(d)) {
+    d->canonicalDecl = record->getCanonicalRecord();
+    return true;
+  }
+  if (dynamic_cast<EnumDecl *>(d)) {
     d->canonicalDecl = d;
     return true; // Tags have a separate namespace.
   }

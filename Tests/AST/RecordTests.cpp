@@ -1,0 +1,246 @@
+#include "cc1/AST/ASTContext.hpp"
+#include "cc1/AST/ASTDump.hpp"
+#include "cc1/Lex/Lexer.hpp"
+#include "cc1/Parse/Parser.hpp"
+#include "cc1/Sema/Sema.hpp"
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <sstream>
+#include <stdexcept>
+
+namespace {
+void expect(bool condition, const char *message) {
+  if (!condition)
+    throw std::runtime_error(message);
+}
+
+struct Fixture {
+  std::string path;
+  std::string source;
+  std::ostringstream output;
+  DiagnosticEngine diag;
+  ASTContext ast;
+  TargetInfo target = TargetInfo::x86_64();
+  LangOptions options = LangOptions::forc99();
+  Lexer lexer;
+  Parser parser;
+  TranslationUnit *unit;
+
+  static std::string read(const std::string &path) {
+    std::ifstream input(path);
+    expect(static_cast<bool>(input), "cannot open record fixture");
+    return {std::istreambuf_iterator<char>(input),
+            std::istreambuf_iterator<char>()};
+  }
+  explicit Fixture(const char *name)
+      : path(std::string(CC1_RECORD_SOURCE_DIR) + "/" + name + ".c"),
+        source(read(path)), diag(path, source, output, DiagnosticColor::Never),
+        lexer(source, path.c_str(), diag, options),
+        parser(lexer, ast, diag, target, options), unit(parser.parse()) {}
+};
+
+FieldDecl *field(ASTContext &ast, const std::string &name, Type *type) {
+  auto *result = ast.create<FieldDecl>();
+  result->name = name;
+  result->type = type;
+  return result;
+}
+
+void sharesIdentityAcrossParsedReferencesAndQualification() {
+  Fixture fixture("forward");
+  expect(fixture.unit && !fixture.diag.hasErrors(),
+         "forward fixture did not parse");
+  auto &types = fixture.ast.getTypes();
+  // Keep the original parser types alive across Sema's canonicalization.
+  std::vector<Type *> snapshots;
+  std::vector<Type *> structures;
+  std::vector<Type *> unions;
+  for (auto *decl : fixture.unit->decls) {
+    Type *type = decl->type;
+    if (type->isPointer())
+      type = type->pointee;
+    snapshots.push_back(type);
+    (type->isStruct() ? structures : unions).push_back(type);
+    expect(!type->isComplete(),
+           "forward record was complete before definition");
+  }
+  {
+    Sema sema(fixture.ast, fixture.diag, fixture.target);
+    expect(sema.analyze(*fixture.unit), "record canonicalization failed");
+  }
+  auto *canonical = structures.front()->getRecordDecl();
+  for (auto *type : structures)
+    expect(type->getRecordDecl() == canonical,
+           "parsed struct references did not share canonical identity");
+  for (auto *type : unions)
+    expect(type->getRecordDecl() == unions.front()->getRecordDecl(),
+           "parsed union references did not share canonical identity");
+  expect(structures[1]->quals.isConst && !structures[2]->quals.isConst,
+         "canonicalization lost or leaked const qualification");
+
+  auto *qualified = types.qualified(structures.front(), {true, true});
+  auto *array = types.arrayOf(qualified, 2);
+  expect(!array->isComplete(), "array of an incomplete record was complete");
+  auto *definition = fixture.ast.create<StructDecl>();
+  definition->name = "Node";
+  auto *definitionType = types.recordType(definition);
+  expect(definition->redeclare(*canonical),
+         "could not link a definition declaration");
+  auto *value = field(fixture.ast, "value", types.intTy());
+  auto *next = field(fixture.ast, "next", types.ptrTo(definitionType));
+  value->loc = {fixture.path.c_str(), 1, 1};
+  expect(definition->completeDefinition({value, next}),
+         "could not complete record");
+  for (auto *type : structures)
+    expect(type->isComplete() &&
+               type->getRecordDecl()->getDefinition() == definition,
+           "an existing type retained stale completeness");
+  expect(qualified->isComplete() && array->isComplete(),
+         "qualification or array type copied record completeness");
+  expect(&qualified->getRecordDecl()->getFields() == &definition->getFields(),
+         "qualification copied record fields");
+  expect(value->getParent() == definition && value->getIndex() == 0 &&
+             next->getIndex() == 1 &&
+             next->type->pointee->getRecordDecl() == canonical,
+         "field ownership, indices or recursive pointer identity was lost");
+  expect(value->loc.filename == fixture.path.c_str() && value->loc.line == 1,
+         "field source location was lost");
+  expect(qualified->str() == "const volatile struct Node",
+         "qualified record type spelling changed");
+  for (auto *type : unions)
+    expect(!type->isComplete(),
+           "completing a struct completed a different record");
+  for (auto *decl : fixture.unit->decls)
+    if (auto *record = dynamic_cast<RecordDecl *>(decl))
+      expect(record->canonicalDecl == record->type->getRecordDecl(),
+             "declaration and type canonical identities disagree");
+
+  // Type/field pointers survive both AST growth and destruction of the
+  // analyzer.
+  for (unsigned i = 0; i < 2048; ++i)
+    field(fixture.ast, "temporary", types.intTy());
+  expect(canonical->findField("next") == next &&
+             canonical->findField("value") == value,
+         "AST growth invalidated field identity");
+  std::ostringstream dump;
+  dumpAST(definition, dump);
+  expect(dump.str().find("FieldDecl value index=0") != std::string::npos &&
+             dump.str().find("FieldDecl next index=1") != std::string::npos,
+         "record AST dump did not traverse its definition fields");
+}
+
+void completesOnceAndPreservesOwnership() {
+  ASTContext ast;
+  auto &types = ast.getTypes();
+  auto *record = ast.create<StructDecl>();
+  record->name = "Record";
+  auto *type = types.recordType(record);
+  auto *item = field(ast, "item", types.intTy());
+  expect(!record->completeDefinition({item, nullptr}) && !item->getParent() &&
+             !type->isComplete(),
+         "failed completion partially mutated the record");
+  expect(!record->completeDefinition({item, item}) && !item->getParent(),
+         "duplicate field identity was accepted");
+  expect(record->completeDefinition({item}), "valid completion failed");
+  auto *other = ast.create<StructDecl>();
+  other->name = "Record";
+  auto *otherType = types.recordType(other);
+  expect(otherType->getRecordDecl() != type->getRecordDecl() &&
+             !otherType->isComplete(),
+         "equal tag spellings conflated distinct record identities");
+  expect(!other->completeDefinition({item}) && item->getParent() == record,
+         "a field was reassigned to another record");
+  expect(!record->completeDefinition({}) && record->findField("item") == item,
+         "record definition was replaced");
+  expect(other->redeclare(*record) && otherType->isComplete(),
+         "a later forward declaration lost the existing definition");
+  auto *wrongKind = ast.create<UnionDecl>();
+  wrongKind->name = "Record";
+  types.recordType(wrongKind);
+  expect(!wrongKind->redeclare(*record),
+         "struct and union identities were merged");
+
+  auto *anonymous = ast.create<StructDecl>();
+  auto *secondAnonymous = ast.create<StructDecl>();
+  auto *anonymousType = types.recordType(anonymous);
+  auto *secondType = types.recordType(secondAnonymous);
+  expect(anonymousType->getRecordDecl() != secondType->getRecordDecl() &&
+             !secondAnonymous->redeclare(*anonymous),
+         "anonymous record identities were merged");
+}
+
+void preservesTheCurrentFrontendBoundary() {
+  Fixture incomplete("incomplete_member");
+  expect(!incomplete.diag.hasErrors(),
+         "incomplete-member fixture did not parse");
+  Sema sema(incomplete.ast, incomplete.diag, incomplete.target);
+  expect(!sema.analyze(*incomplete.unit) &&
+             incomplete.output.str().find(
+                 "member access requires a complete") != std::string::npos,
+         "incomplete member access became accepted");
+  Fixture definition("definition");
+  expect(definition.diag.hasErrors() &&
+             definition.output.str().find(
+                 "definitions are not implemented yet") != std::string::npos,
+         "this representation change unexpectedly enabled record syntax");
+}
+
+void resolvesMembersThroughTheSharedDefinition() {
+  for (const char *name : {"members", "const_member"}) {
+    Fixture fixture(name);
+    expect(!fixture.diag.hasErrors(), "member fixture did not parse");
+    auto *record = dynamic_cast<RecordDecl *>(fixture.unit->decls.front());
+    expect(record, "member fixture lost its forward declaration");
+    // Supply the checked definition through the model API. Parsing record
+    // bodies belongs to the next stage; member syntax already exists in the
+    // frontend.
+    auto *value = field(fixture.ast, "value", fixture.ast.getTypes().intTy());
+    expect(record->completeDefinition({value}),
+           "could not provide a definition");
+    Sema sema(fixture.ast, fixture.diag, fixture.target);
+    if (std::string(name) == "const_member") {
+      expect(!sema.analyze(*fixture.unit) &&
+                 fixture.output.str().find("modifiable lvalue") !=
+                     std::string::npos,
+             "shared record definition lost const member protection");
+      continue;
+    }
+    expect(sema.analyze(*fixture.unit), "member resolution failed");
+    unsigned reads = 0;
+    for (auto *decl : fixture.unit->decls) {
+      auto *fn = dynamic_cast<FuncDecl *>(decl);
+      if (!fn || !fn->body)
+        continue;
+      auto *ret = dynamic_cast<ReturnStmt *>(fn->body->items.back());
+      expect(ret && ret->value, "member fixture lost a return");
+      Expr *expression = ret->value;
+      while (auto *cast = dynamic_cast<ImplicitCastExpr *>(expression))
+        expression = cast->operand;
+      auto *member = dynamic_cast<MemberExpr *>(expression);
+      expect(member && member->field == value &&
+                 member->field->getIndex() == 0 &&
+                 member->type->quals.isConst == (fn->name == "read_const"),
+             "member did not retain field identity or const qualification");
+      ++reads;
+    }
+    expect(reads == 3 && !value->type->quals.isConst,
+           "member access mutated the canonical field type");
+  }
+}
+} // namespace
+
+int main() {
+  try {
+    sharesIdentityAcrossParsedReferencesAndQualification();
+    completesOnceAndPreservesOwnership();
+    preservesTheCurrentFrontendBoundary();
+    resolvesMembersThroughTheSharedDefinition();
+    std::cout << "[PASSED] record identity, qualification, completion and "
+                 "field ownership\n";
+  } catch (const std::exception &error) {
+    std::cerr << "[FAILED] " << error.what() << '\n';
+    return 1;
+  }
+  return 0;
+}

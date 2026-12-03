@@ -1,4 +1,6 @@
 #include "cc1/AST/Type.hpp"
+#include "cc1/AST/AST.hpp"
+#include <cassert>
 
 namespace {
 std::string typeName(const Type *type) {
@@ -54,10 +56,10 @@ std::string typeName(const Type *type) {
       name += ")";
       break;
     case Type::STRUCT:
-      name = "struct " + type->tag;
+      name = "struct " + type->tagName();
       break;
     case Type::UNION:
-      name = "union " + type->tag;
+      name = "union " + type->tagName();
       break;
     case Type::ENUM:
       name = "enum " + type->tag;
@@ -80,3 +82,40 @@ std::string typeName(const Type *type) {
 } // namespace
 
 std::string Type::str() const { return typeName(this); }
+
+RecordDecl *Type::getRecordDecl() const {
+  return (isStruct() || isUnion()) && recordDecl
+             ? recordDecl->getCanonicalRecord()
+             : nullptr;
+}
+
+const std::string &Type::tagName() const {
+  if (auto *record = getRecordDecl())
+    return record->name;
+  return tag;
+}
+
+bool Type::isComplete() const {
+  if (kind == VOID || kind == FUNCTION)
+    return false;
+  if (kind == ARRAY)
+    return arraySize > 0 && elemType && elemType->isComplete();
+  if (kind == STRUCT || kind == UNION)
+    return getRecordDecl() && getRecordDecl()->isComplete();
+  if (kind == ENUM)
+    return defined;
+  return true;
+}
+
+Type *TypePool::recordType(RecordDecl *declaration) {
+  assert(declaration && "record type requires a declaration");
+  if (declaration->type)
+    return declaration->type;
+  const bool structure = dynamic_cast<StructDecl *>(declaration) != nullptr;
+  assert((structure || dynamic_cast<UnionDecl *>(declaration)) &&
+         "expected a structure or union declaration");
+  Type *type = make(structure ? Type::STRUCT : Type::UNION);
+  type->recordDecl = declaration;
+  declaration->type = type;
+  return type;
+}

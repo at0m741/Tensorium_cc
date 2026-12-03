@@ -1,5 +1,6 @@
 #pragma once
 #include "cc1/Basic/SourceLocation.hpp"
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
@@ -8,6 +9,8 @@ struct Type;
 struct Decl;
 struct Expr;
 struct stmt;
+struct RecordDecl;
+struct FieldDecl;
 
 struct Node {
   SourceLoc loc;
@@ -153,6 +156,7 @@ struct MemberExpr : Expr {
   Expr *base = nullptr;
   std::string member;
   bool arrow = false;
+  FieldDecl *field = nullptr;
 };
 
 struct IndexExpr : Expr {
@@ -244,24 +248,38 @@ struct FuncDecl : Decl {
   StorageClass sc = StorageClass::NONE;
 };
 
-struct StructDecl : Decl {
-  struct Field {
-    std::string name;
-    Type *type = nullptr;
-    int offset = 0;
-  };
-  std::vector<Field> fields;
-  bool defined = false;
+struct FieldDecl : Decl {
+  RecordDecl *getParent() const { return parent; }
+  size_t getIndex() const { return index; }
+
+private:
+  friend struct RecordDecl;
+  RecordDecl *parent = nullptr;
+  size_t index = 0;
 };
 
-struct UnionDecl : Decl {
-  struct Field {
-    std::string name;
-    Type *type = nullptr;
-  };
-  std::vector<Field> fields;
-  bool defined = false;
+// Types and redeclarations reach one definition through the canonical record.
+// Fields are ASTContext-owned nodes; this declaration only stores references.
+struct RecordDecl : Decl {
+  RecordDecl() { canonicalDecl = this; }
+  RecordDecl *getCanonicalRecord() const;
+  RecordDecl *getDefinition() const;
+  bool isComplete() const { return getDefinition() != nullptr; }
+  const std::vector<FieldDecl *> &getFields() const;
+  FieldDecl *findField(const std::string &name) const;
+
+  // Link an incomplete redeclaration without copying a definition or its fields.
+  bool redeclare(RecordDecl &previous);
+  // Complete once, after semantic validation. No target layout is stored here.
+  bool completeDefinition(std::vector<FieldDecl *> fields);
+
+private:
+  RecordDecl *definition = nullptr;
+  std::vector<FieldDecl *> fields;
 };
+
+struct StructDecl : RecordDecl {};
+struct UnionDecl : RecordDecl {};
 
 struct EnumDecl : Decl {
   struct Enumerator {

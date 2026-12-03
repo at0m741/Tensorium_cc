@@ -20,6 +20,15 @@ at their point of use. Recursion works because a function is registered before
 its body is analyzed. Compatible redeclarations share a canonical declaration;
 incompatible declarations and multiple function bodies are diagnosed.
 
+Struct and union types now reference a canonical `RecordDecl` instead of copying
+fields or completeness into `Type`. Redeclarations and qualified type views reach
+one definition; completing it updates existing views, including recursive pointer
+types. The definition references ASTContext-owned `FieldDecl` nodes with source
+locations and stable declaration-order indices. `MemberExpr::field` retains the
+resolved field identity. Field indices are independent of target byte offsets;
+record layout remains a separate future service. Source record definitions are
+still rejected by the parser, and tag lookup still needs scope-aware handling.
+
 Function signatures adjust array and function parameters to pointer types.
 `f(void)` has a prototype with no parameters; `f()` has an unspecified parameter
 list in the selected C99 mode. Calls through prototypes check argument count and

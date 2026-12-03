@@ -225,11 +225,21 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
     out << "ParamDecl " << (param->name.empty() ? "<unnamed>" : param->name)
         << '\n';
 
+  } else if (auto *field = dynamic_cast<const FieldDecl *>(node)) {
+    out << "FieldDecl " << field->name << " index=" << field->getIndex()
+        << '\n';
+
   } else if (auto *tag = dynamic_cast<const StructDecl *>(node)) {
     out << "StructDecl " << tag->name << '\n';
+    if (tag->getDefinition() == tag)
+      for (auto *field : tag->getFields())
+        child(field);
 
   } else if (auto *tag = dynamic_cast<const UnionDecl *>(node)) {
     out << "UnionDecl " << tag->name << '\n';
+    if (tag->getDefinition() == tag)
+      for (auto *field : tag->getFields())
+        child(field);
 
   } else if (auto *tag = dynamic_cast<const EnumDecl *>(node)) {
     out << "EnumDecl " << tag->name << '\n';

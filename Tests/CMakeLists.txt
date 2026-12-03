@@ -1,5 +1,12 @@
 add_subdirectory(Parse)
 
+add_executable(cc1_record_tests AST/RecordTests.cpp)
+target_compile_definitions(cc1_record_tests PRIVATE
+  CC1_RECORD_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/AST/fixtures/records")
+target_link_libraries(cc1_record_tests PRIVATE
+  cc1_parse cc1_sema cc1_project_options cc1_warnings)
+add_test(NAME ast_records COMMAND cc1_record_tests)
+
 add_executable(cc1_conversion_warning_tests Sema/ConversionWarningTests.cpp)
 target_compile_definitions(cc1_conversion_warning_tests PRIVATE
   CC1_CONVERSION_WARNING_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Sema/fixtures/conversions")
