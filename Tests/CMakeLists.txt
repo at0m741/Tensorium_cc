@@ -1,5 +1,9 @@
 add_subdirectory(Parse)
 
+add_test(NAME sema_variadic
+  COMMAND ${CMAKE_COMMAND} -DCC1=$<TARGET_FILE:cc1>
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/CodeGen/Variadic/CheckSema.cmake)
+
 add_executable(cc1_ast_tests AST/ASTContextTests.cpp)
 target_link_libraries(cc1_ast_tests
   PRIVATE cc1_parse cc1_sema cc1_project_options cc1_warnings
@@ -265,5 +269,6 @@ if(CC1_ENABLE_MLIR)
   add_subdirectory(CodeGen/Globals)
   add_subdirectory(CodeGen/Operators)
   add_subdirectory(CodeGen/Literals)
+  add_subdirectory(CodeGen/Variadic)
   add_subdirectory(Driver)
 endif()

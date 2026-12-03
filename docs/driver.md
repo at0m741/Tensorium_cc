@@ -147,6 +147,21 @@ combines static array slices and nested-array element addresses with void-pointe
 globals and native writes. It checks the same output at both optimization levels
 and verifies that a final one-past pointer is valid for a zero-length write.
 
+## Native printf example
+
+External integer/pointer variadic calls work with a manual prototype:
+
+```sh
+build-mlir/cc1 Tests/CodeGen/Variadic/valid/printf.c -o /tmp/printf-example
+/tmp/printf-example
+```
+
+The platform supplies printf. The frontend promotes narrow integer arguments and
+preserves the variadic signature through Tensorium and LLVM. The current subset
+includes `%s`, `%d`, `%u`, `%ld`, `%lld`, `%c` and `%%`; this is native call support,
+not a format-string checker. Floating arguments and general SDK-header parsing
+remain separate work. See the [variadic test guide](../Tests/CodeGen/Variadic/README.md).
+
 ## Scope and validation
 
 This is a native host-target driver. Cross-target selection, sysroot and SDK

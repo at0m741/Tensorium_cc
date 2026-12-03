@@ -2,6 +2,7 @@
 #include "cc1/CodeGen/MLIRGen.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
+#include "tensorium/Support/Builders.h"
 #include "llvm/ADT/SmallVector.h"
 
 mlir::LogicalResult MLIRGen::emitFunction(const FuncDecl &function) {
@@ -92,13 +93,19 @@ mlir::LogicalResult MLIRGen::emitCall(const CallExpr &call,
   auto *decl = ref ? dynamic_cast<const FuncDecl *>(ref->decl) : nullptr;
   const Decl *key = decl && decl->canonicalDecl ? decl->canonicalDecl : decl;
   auto found = functions.find(key);
-  if (!decl || found == functions.end()) {
+  auto external = externalFunctions.find(key);
+  if (!decl ||
+      (found == functions.end() && external == externalFunctions.end())) {
     diag.error(call.loc,
                "MLIR generation currently supports only direct function calls");
     return mlir::failure();
   }
-  auto function = found->second;
-  if (call.args.size() != function.getNumArguments()) {
+  const bool externalCall = external != externalFunctions.end();
+  const bool variadic = externalCall && external->second.getVariadic();
+  auto signature = externalCall ? external->second.getFunctionType()
+                                : found->second.getFunctionType();
+  if (call.args.size() < signature.getNumInputs() ||
+      (!variadic && call.args.size() != signature.getNumInputs())) {
     diag.error(
         call.loc,
         "MLIR call argument count does not match the function signature");
@@ -106,10 +113,17 @@ mlir::LogicalResult MLIRGen::emitCall(const CallExpr &call,
   }
   llvm::SmallVector<mlir::Value> args;
   for (size_t i = 0; i < call.args.size(); ++i) {
+    if (variadic && i >= signature.getNumInputs() &&
+        !call.args[i]->type->isIntegral() && !call.args[i]->type->isPointer()) {
+      diag.error(call.args[i]->loc, "variadic arguments currently require "
+                                    "promoted integers or object pointers");
+      return mlir::failure();
+    }
     mlir::Value value = emitExpr(*call.args[i]);
     if (!value)
       return mlir::failure();
-    if (value.getType() != function.getArgumentTypes()[i]) {
+    if (i < signature.getNumInputs() &&
+        value.getType() != signature.getInput(i)) {
       diag.error(
           call.args[i]->loc,
           "MLIR call argument type does not match the function signature");
@@ -117,27 +131,39 @@ mlir::LogicalResult MLIRGen::emitCall(const CallExpr &call,
     }
     args.push_back(value);
   }
-#if LLVM_VERSION_MAJOR >= 22
-  auto op = mlir::func::CallOp::create(builder, builder.getUnknownLoc(),
-                                       function, args);
-#else
-  auto op = builder.create<mlir::func::CallOp>(builder.getUnknownLoc(),
-                                               function, args);
-#endif
-  if (result)
-    *result = op.getNumResults() ? op.getResult(0) : mlir::Value{};
+  if (externalCall) {
+    auto op = tensorium::createOp<tensorium::CallOp>(
+        builder, builder.getUnknownLoc(), signature.getResults(),
+        mlir::FlatSymbolRefAttr::get(builder.getContext(),
+                                     external->second.getSymName()),
+        args);
+    if (result)
+      *result = op.getNumResults() ? op.getResult(0) : mlir::Value{};
+  } else {
+    auto op = tensorium::createOp<mlir::func::CallOp>(
+        builder, builder.getUnknownLoc(), found->second, args);
+    if (result)
+      *result = op.getNumResults() ? op.getResult(0) : mlir::Value{};
+  }
   return mlir::success();
 }
 
 mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
+  const Decl *key = function.canonicalDecl ? function.canonicalDecl : &function;
   const auto kind = function.type->retType->kind;
   // Small integer returns require additional native ABI extension attributes.
   const bool integerReturn = kind >= Type::INT && kind <= Type::ULONGLONG;
-  if (function.type->variadic ||
-      (!integerReturn && !function.type->retType->isVoid() &&
-       !function.type->retType->isPointer())) {
+  if (!integerReturn && !function.type->retType->isVoid() &&
+      !function.type->retType->isPointer()) {
     diag.error(function.loc, "MLIR generation is not implemented "
                              "for this declaration yet");
+    return mlir::failure();
+  }
+  if (function.type->variadic &&
+      (function.body || function.sc == StorageClass::STATIC ||
+       static_cast<const FuncDecl *>(key)->sc == StorageClass::STATIC)) {
+    diag.error(function.loc, "MLIR generation currently supports only external "
+                             "variadic declarations");
     return mlir::failure();
   }
   llvm::SmallVector<mlir::Type> params, results;
@@ -151,6 +177,12 @@ mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
     mlir::Type type = lowerType(*param, function.loc);
     if (!type)
       return mlir::failure();
+    if (function.type->variadic && !type.isInteger(32) && !type.isInteger(64) &&
+        !mlir::isa<tensorium::PtrType>(type)) {
+      diag.error(function.loc, "variadic fixed parameters currently require "
+                               "full-width integers or object pointers");
+      return mlir::failure();
+    }
     params.push_back(type);
   }
   if (!function.type->retType->isVoid()) {
@@ -160,6 +192,14 @@ mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
     results.push_back(type);
   }
   auto signature = builder.getFunctionType(params, results);
+  if (function.type->variadic) {
+    auto op = tensorium::createOp<tensorium::ExternFuncOp>(
+        builder, builder.getUnknownLoc(), builder.getStringAttr(function.name),
+        mlir::TypeAttr::get(signature), builder.getUnitAttr());
+    op.setVisibility(mlir::SymbolTable::Visibility::Private);
+    externalFunctions[key] = op;
+    return mlir::success();
+  }
 #if LLVM_VERSION_MAJOR >= 22
   auto op = mlir::func::FuncOp::create(builder, builder.getUnknownLoc(),
                                        function.name, signature);
@@ -168,7 +208,6 @@ mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
                                                function.name, signature);
 #endif
   op.setPrivate();
-  const Decl *key = function.canonicalDecl ? function.canonicalDecl : &function;
   functions[key] = op;
   return mlir::success();
 }

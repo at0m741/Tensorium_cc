@@ -83,7 +83,7 @@ Primary sources:
 | Function prototypes, definitions and recursion | Supported subset | Direct calls and function symbol canonicalization exist. See the known prototype-binding issue below. |
 | Function results | Supported subset | CodeGen accepts `int`/`unsigned int`, `long`/`unsigned long`, `long long`/`unsigned long long`, `void` and supported pointer results. Narrow integer result ABI attributes and floating results remain missing. |
 | Function pointer declarations and indirect calls | Parsed and checked | Function-pointer types and indirect calls are not generated. |
-| Variadic functions | Parsed and checked | CodeGen rejects variadic declarations. ABI-specific `va_list` and variadic access support are missing. |
+| Variadic functions | External calls supported subset | Direct external calls accept promoted i32/i64 integer and object-pointer arguments, preserving a variadic LLVM signature. Fixed parameters/results use full-width integers or object pointers. Narrow fixed parameters, floating cases, variadic definitions and `va_list` access remain missing. |
 | `inline` and old-style definitions | Missing complete support | C99 inline/linkage rules and old-style function definitions need implementation. |
 | `return`, `if`/`else`, `while`, `for`, `break`, `continue` | Supported subset | Integer and supported pointer conditions are emitted as CFG control flow. Floating conditions are not generated. |
 | `do`/`while`, `switch`/`case`, labels and `goto` | Missing syntax | AST node placeholders do not provide a parser, Sema or CodeGen implementation. |
@@ -177,6 +177,7 @@ Available suites include:
   differential macro-expansion checks against Clang.
 - [Raw MLIR generation tests](../Tests/CodeGen/MLIRGenTests.cpp) and
   [storage analysis tests](../Tests/CodeGen/LocalStorageAnalysisTests.cpp).
+- [External variadic programs](../Tests/CodeGen/Variadic/README.md), including exact printf output and Clang-built platform `va_list` consumers.
 - [Narrow character and string programs](../Tests/CodeGen/Literals/README.md),
   with exact-byte storage, target lowering, escapes and loop lifetime checks.
 - [Integer and lazy-expression programs](../Tests/CodeGen/Operators/README.md),
@@ -206,8 +207,8 @@ For the first practical multi-file C project:
 5. Extend pointer conversions, function signatures and library-call compatibility.
 
 Track completion using programs with several `.c`/`.h` files, global state,
-strings, structures and fixed-signature libc calls. Add dynamic allocation and
-variadic calls as the pointer and ABI support becomes available.
+strings, structures, fixed-signature libc calls and supported external variadic
+calls. Extend floating, aggregate and variadic-definition ABI support separately.
 
 The remaining full-C99 work also includes exact constant/literal semantics,
 complete declarations and storage/linkage rules, `_Bool`, `inline`, `restrict`,

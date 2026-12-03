@@ -184,6 +184,11 @@ void Sema::defaultPromote(Expr *&expr) {
   Type *t = value(expr);
   if (!t)
     return;
+  if (!t->isComplete()) {
+    fail(expr->loc,
+         "default argument promotion requires a complete object type");
+    return;
+  }
   Type *to = t->kind == Type::FLOAT ? types.doubleTy() : promoted(t);
   if (!compatible(t, to))
     cast(expr, to, ImplicitCastKind::DefaultArgumentPromotion);

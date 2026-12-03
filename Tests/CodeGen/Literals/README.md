@@ -82,7 +82,8 @@ Native cases cover mutations, loops, redeclarations, typedef bounds, unsigned
 bytes, cross-file arrays and `write` at `-O0` and `-O2`.
 
 Brace/designated initializers, general aggregate copies, static local storage,
-wide strings, SDK headers and variadic calls remain separate work.
+wide strings and SDK headers remain separate work. External integer/pointer
+variadic calls are covered by the [variadic test guide](../Variadic/README.md).
 
 ```sh
 cmake --build "$HOME/Developer/build/tensorium-llvm24" -j 2 &&

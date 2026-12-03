@@ -10,6 +10,7 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/OwningOpRef.h"
+#include "tensorium/Dialect/Tensorium/IR/TensoriumOps.h"
 
 #include "cc1/CodeGen/LocalStorageAnalysis.hpp"
 #include "llvm/ADT/DenseMap.h"
@@ -39,6 +40,7 @@ private:
   llvm::DenseMap<const Decl *, mlir::Value> values;
   llvm::DenseMap<const Decl *, Address> storage;
   llvm::DenseMap<const Decl *, mlir::func::FuncOp> functions;
+  llvm::DenseMap<const Decl *, tensorium::ExternFuncOp> externalFunctions;
   llvm::DenseMap<const Decl *, const VarDecl *> globals;
   llvm::DenseMap<const StringLitExpr *, mlir::FlatSymbolRefAttr> stringLiterals;
   llvm::DenseMap<mlir::StringAttr, mlir::FlatSymbolRefAttr> arrayInitializers;

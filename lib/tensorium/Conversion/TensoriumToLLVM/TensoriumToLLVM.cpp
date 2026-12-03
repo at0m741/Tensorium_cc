@@ -1,4 +1,5 @@
 #include "tensorium/Conversion/TensoriumToLLVM/TensoriumToLLVM.h"
+#include "TensoriumToLLVMCalls.h"
 #include "mlir/Conversion/ArithToLLVM/ArithToLLVM.h"
 #include "mlir/Conversion/ControlFlowToLLVM/ControlFlowToLLVM.h"
 #include "mlir/Conversion/FuncToLLVM/ConvertFuncToLLVM.h"
@@ -256,6 +257,8 @@ struct TensoriumToLLVMPass
     options.overrideIndexBitwidth(parsed->getIndexSizeInBits(0));
     ObjectTypeConverter converter(&getContext(), options);
     RewritePatternSet patterns(&getContext());
+    tensorium::detail::populateExternalCallToLLVMConversionPatterns(converter,
+                                                                    patterns);
     patterns.add<
         MemoryLowering<tensorium::GlobalOp>,
         MemoryLowering<tensorium::PtrCastOp>,

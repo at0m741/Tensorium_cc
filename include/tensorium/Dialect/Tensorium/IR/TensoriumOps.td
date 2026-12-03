@@ -13,5 +13,6 @@ class Tensorium_Op<string mnemonic, list<Trait> traits = []>
 
 include "TensoriumMemoryOps.td"
 include "TensoriumGlobalOps.td"
+include "TensoriumFunctionOps.td"
 
 #endif

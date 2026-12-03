@@ -3,6 +3,7 @@ add_mlir_dialect_library(tensorium_ir
   TensoriumTypes.cpp
   TensoriumAttrs.cpp
   TensoriumOps.cpp
+  TensoriumFunctionOps.cpp
 
   DEPENDS
     TensoriumDialectIncGen

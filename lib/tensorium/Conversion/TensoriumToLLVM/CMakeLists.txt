@@ -1,5 +1,6 @@
 add_mlir_conversion_library(tensorium_to_llvm
   TensoriumToLLVM.cpp
+  TensoriumToLLVMCalls.cpp
   LINK_LIBS PUBLIC
     tensorium_ir
     MLIRLLVMCommonConversion

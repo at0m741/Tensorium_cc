@@ -68,6 +68,21 @@ class Tests:
                         "-o", "literal-globals")
             self.run([self.directory / "literal-globals"])
 
+    def variadic(self):
+        fixtures = self.fixtures.parent.parent / "CodeGen" / "Variadic"
+        expected = ("Hello -7 4294967295 -123 1234567890123\n"
+                    "-3 255 -1234 65535\nbuffer A %\nplain\ncount\n")
+        for optimization in ("-O0", "-O2"):
+            self.driver(optimization, fixtures / "valid" / "printf.c", "-o", "printf-program")
+            result = self.run([self.directory / "printf-program"])
+            assert result.stdout == expected and result.stderr == "", result
+            # The platform compiler supplies a reference va_list consumer.
+            self.run([self.args.clang, optimization, "-c", fixtures / "VariadicRuntime.c",
+                      "-o", "variadic-runtime.o"])
+            self.driver(optimization, fixtures / "valid" / "abi.c", "variadic-runtime.o",
+                        "-o", "abi-program")
+            self.run([self.directory / "abi-program"])
+
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")
         assert (self.directory / "helper.o").stat().st_size > 0

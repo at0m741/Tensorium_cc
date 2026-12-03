@@ -125,6 +125,11 @@ struct TensoriumToMemRefPass
     // pointers or silently changing the ABI of external declarations.
     WalkResult validation =
         getOperation().walk([&](Operation *op) -> WalkResult {
+          if (isa<tensorium::ExternFuncOp, tensorium::CallOp>(op)) {
+            op->emitOpError(
+                "external scalar and variadic calls require Tensorium-to-LLVM");
+            return WalkResult::interrupt();
+          }
           if (auto function = dyn_cast<func::FuncOp>(op)) {
             if (function.isExternal() &&
                 containsTensoriumType(function.getFunctionType())) {

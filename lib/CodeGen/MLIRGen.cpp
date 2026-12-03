@@ -30,6 +30,7 @@ MLIRGen::generate(const TranslationUnit &unit) {
   if (mlir::failed(emitGlobals(unit)))
     return {};
   functions.clear();
+  externalFunctions.clear();
   values.clear();
   storage.clear();
   llvm::DenseMap<const Decl *, const FuncDecl *> selected;

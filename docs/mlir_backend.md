@@ -62,6 +62,13 @@ The frontend now emits full-width signed/unsigned integer function results,
 including the native POSIX `ssize_t` return used by `write` on LP64 targets.
 See the [native write example](../Tests/Driver/fixtures/write.c).
 
+`TensoriumFunctionOps.td` defines external scalar declarations and calls with
+an explicit variadic marker. The frontend uses these operations for direct
+external variadic calls; ordinary functions keep their `func` representation.
+`TensoriumToLLVMCalls.cpp` preserves the fixed/variadic boundary in LLVM function
+and call types. Calls conservatively have unknown memory effects. See the
+[variadic test guide](../Tests/CodeGen/Variadic/README.md).
+
 ## Module boundaries
 
 The C frontend stays under `include/cc1` and its existing `lib` directories.

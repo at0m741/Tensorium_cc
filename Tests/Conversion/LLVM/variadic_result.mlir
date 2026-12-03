@@ -1,0 +1,7 @@
+module {
+  tensorium.extern_func @target : (i32) -> i32 {variadic, sym_visibility = "private"}
+  func.func @invoke(%a: i32, %b: i8, %c: f32) {
+    tensorium.call @target(%a) : (i32) -> ()
+    return
+  }
+}

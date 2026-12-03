@@ -229,7 +229,8 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
                                             destination, value)
           .getResult();
     }
-    if (cast->kind == ImplicitCastKind::Arithmetic &&
+    if ((cast->kind == ImplicitCastKind::Arithmetic ||
+         cast->kind == ImplicitCastKind::DefaultArgumentPromotion) &&
         cast->operand->type->isIntegral() && cast->type->isIntegral()) {
       return emitIntegerConversion(emitExpr(*cast->operand),
                                    *cast->operand->type, *cast->type,
