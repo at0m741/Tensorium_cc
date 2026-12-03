@@ -71,6 +71,7 @@ private:
   ReturnStmt *parseReturnStmt();
 
   Expr *parseExpr(int minPrec = 0);
+  Expr *parseInitializer();
   Expr *parseUnary();
   Expr *parsePrimary();
   Expr *parsePostfix(Expr *base);

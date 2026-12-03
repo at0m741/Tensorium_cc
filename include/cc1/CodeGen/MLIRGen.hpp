@@ -54,6 +54,9 @@ private:
   mlir::StringAttr getStringArrayInitializer(const VarDecl &var);
   mlir::LogicalResult emitStringArrayInitializer(const VarDecl &var,
                                                  Address address);
+  mlir::Attribute getIntegerArrayInitializer(const VarDecl &var);
+  mlir::LogicalResult emitIntegerArrayInitializer(const VarDecl &var,
+                                                  Address address);
   Address emitStringLiteral(const StringLitExpr &literal);
 
   Address createObjectStorage(mlir::func::FuncOp function, mlir::Type type,

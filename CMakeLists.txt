@@ -60,6 +60,7 @@ target_link_libraries(cc1_lex PUBLIC cc1_basic)
 cc1_add_module(cc1_parse
   lib/Parse/Parser.cpp
   lib/Parse/ParseDecl.cpp
+  lib/Parse/ParseInit.cpp
   lib/Parse/ParseStmt.cpp
   lib/Parse/ParseExpr.cpp
 )
@@ -125,6 +126,7 @@ if(CC1_ENABLE_MLIR)
     lib/CodeGen/MLIRGenTypes.cpp
     lib/CodeGen/MLIRGenExpr.cpp
     lib/CodeGen/MLIRGenLiterals.cpp
+    lib/CodeGen/MLIRGenInit.cpp
     lib/CodeGen/MLIRGenExprControlFlow.cpp
     lib/CodeGen/MLIRGenBinary.cpp
     lib/CodeGen/MLIRGenControlFlow.cpp

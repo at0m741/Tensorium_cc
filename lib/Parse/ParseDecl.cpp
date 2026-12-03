@@ -409,7 +409,7 @@ VarDecl *Parser::parseVarDecl(Type *baseType, const std::string &name,
   var->isGlobal = global;
 
   if (match(TokenKind::ASSIGN))
-    var->init = parseExpr(infixPrec(TokenKind::ASSIGN));
+    var->init = parseInitializer();
 
   if (match(TokenKind::COMMA)) {
     error(_cur.loc, "multiple declarators are not supported yet");

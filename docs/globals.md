@@ -148,13 +148,24 @@ Prior compatible declarations participate in bound completion. See the
 [character-array initializer tests](../Tests/CodeGen/Literals/README.md#character-arrays-initialized-by-strings).
 See the [literal test guide](../Tests/CodeGen/Literals/README.md).
 
+## Integer array brace initializers
+
+One-dimensional integer arrays accept brace lists with inferred or explicit
+bounds. Explicit values are converted to the element type and evaluated using
+the target-width AST constant evaluator. Missing elements are zero; excess
+initializers are rejected. The `initial_value` may be a rank-one dense integer
+tensor with the array's exact extent and element type. All-zero arrays use the
+existing unit zero initializer. LLVM globals preserve this typed data. Scalar
+brace initializers and single braces around character-array strings are also
+supported. See the [initializer guide](../Tests/CodeGen/Initializers/README.md).
+
 ## Remaining work
 
 Complete C99 static-initializer legality checking in Sema is still missing.
 The current evaluator is called by CodeGen, so semantic-only checking can accept
 an initializer that emission rejects. Unsupported cases include `sizeof` in
 static initializers, floating initializers,
-brace/designated aggregate initializers, volatile accesses and static local storage.
+general aggregate/designated initializers, volatile accesses and static local storage.
 The native driver compiles and links multiple translation units; each frontend
 invocation handles one translation unit.
 

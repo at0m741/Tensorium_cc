@@ -39,6 +39,11 @@ struct StringLitExpr : Expr {
   std::string val;
 };
 
+// Used only in declaration initializers, not as a C expression.
+struct InitListExpr : Expr {
+  std::vector<Expr *> elements;
+};
+
 struct IdentExpr : Expr {
   std::string name;
   Decl *decl = nullptr;

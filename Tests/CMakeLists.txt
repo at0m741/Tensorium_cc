@@ -1,5 +1,12 @@
 add_subdirectory(Parse)
 
+add_executable(cc1_init_list_tests Sema/InitListTests.cpp)
+target_compile_definitions(cc1_init_list_tests PRIVATE
+  CC1_INIT_LIST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/CodeGen/Initializers")
+target_link_libraries(cc1_init_list_tests PRIVATE
+  cc1_parse cc1_sema cc1_project_options cc1_warnings)
+add_test(NAME initializer_frontend COMMAND cc1_init_list_tests)
+
 add_test(NAME sema_variadic
   COMMAND ${CMAKE_COMMAND} -DCC1=$<TARGET_FILE:cc1>
     -P ${CMAKE_CURRENT_SOURCE_DIR}/CodeGen/Variadic/CheckSema.cmake)
@@ -270,5 +277,6 @@ if(CC1_ENABLE_MLIR)
   add_subdirectory(CodeGen/Operators)
   add_subdirectory(CodeGen/Literals)
   add_subdirectory(CodeGen/Variadic)
+  add_subdirectory(CodeGen/Initializers)
   add_subdirectory(Driver)
 endif()

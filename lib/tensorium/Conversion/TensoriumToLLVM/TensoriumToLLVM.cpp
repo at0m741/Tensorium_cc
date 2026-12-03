@@ -14,6 +14,8 @@
 #include "tensorium/Dialect/Tensorium/IR/TensoriumOps.h"
 #include "tensorium/Support/Builders.h"
 #include "llvm/IR/DataLayout.h"
+#include "llvm/IR/DerivedTypes.h"
+#include "llvm/IR/LLVMContext.h"
 #include "llvm/Support/Error.h"
 #include <type_traits>
 
@@ -60,6 +62,32 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
           rewriter, loc, converter->convertType(op.getResult().getType()),
           element, one.getResult());
       rewriter.replaceOp(op, allocation.getResult());
+    } else if constexpr (std::is_same_v<Op, tensorium::ZeroFillOp>) {
+      auto *llvmConverter = static_cast<const LLVMTypeConverter *>(converter);
+      auto element = cast<IntegerType>(op.getBase().getType().getPointeeType());
+      llvm::LLVMContext llvmContext;
+      auto *integer = llvm::IntegerType::get(llvmContext, element.getWidth());
+      auto stride = llvmConverter->getDataLayout()
+                        .getTypeAllocSize(integer)
+                        .getFixedValue();
+      uint64_t bytes;
+      auto count = static_cast<uint64_t>(op.getCount());
+      unsigned width = llvmConverter->getPointerBitwidth();
+      if (__builtin_mul_overflow(count, stride, &bytes) ||
+          !llvm::APInt(64, bytes).isIntN(width))
+        return op.emitOpError(
+            "zero-fill byte count exceeds the target pointer width");
+      if (bytes) {
+        auto zero = createOp<LLVM::ConstantOp>(
+            rewriter, loc, rewriter.getI8Type(), rewriter.getI8IntegerAttr(0));
+        auto lengthType = rewriter.getIntegerType(width);
+        auto length = createOp<LLVM::ConstantOp>(
+            rewriter, loc, lengthType,
+            rewriter.getIntegerAttr(lengthType, llvm::APInt(width, bytes)));
+        createOp<LLVM::MemsetOp>(rewriter, loc, adaptor.getBase(),
+                                 zero.getResult(), length.getResult(), false);
+      }
+      rewriter.eraseOp(op);
     } else if constexpr (std::is_same_v<Op, tensorium::GlobalOp>) {
       Type type = converter->convertType(op.getObjectType());
       if (!type)
@@ -264,6 +292,7 @@ struct TensoriumToLLVMPass
         MemoryLowering<tensorium::PtrCastOp>,
         MemoryLowering<tensorium::GetGlobalOp>,
         MemoryLowering<tensorium::AllocaOp>, MemoryLowering<tensorium::LoadOp>,
+        MemoryLowering<tensorium::ZeroFillOp>,
         MemoryLowering<tensorium::StoreOp>, MemoryLowering<tensorium::NullOp>,
         MemoryLowering<tensorium::PtrOffsetOp>,
         MemoryLowering<tensorium::ArrayDecayOp>,

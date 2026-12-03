@@ -90,6 +90,9 @@ private:
   }
 
   std::optional<State> pointer(const Expr &expr) {
+    if (auto *list = dynamic_cast<const InitListExpr *>(&expr))
+      if (list->elements.size() == 1)
+        return pointer(*list->elements.front());
     if (auto *cast = dynamic_cast<const ImplicitCastExpr *>(&expr)) {
       if (cast->kind == ImplicitCastKind::Pointer)
         return pointer(*cast->operand);

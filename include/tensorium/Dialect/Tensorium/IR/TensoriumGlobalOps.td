@@ -12,6 +12,8 @@ def Tensorium_GlobalOp : Tensorium_Op<"global", [Symbol,
     A string initial_value defines the exact bytes of a one-dimensional i8
     array, including any embedded or trailing zero bytes. Its byte length must
     match the array extent. No terminator or padding is added by the dialect.
+    A dense integer elements attribute defines a one-dimensional integer array
+    with an exactly matching extent and element type, including zero padding.
     Writing through a pointer to a constant definition is undefined.
     Linkage describes native linkage, independently of MLIR symbol visibility.
     Declarations require non-public MLIR symbol visibility, normally private,

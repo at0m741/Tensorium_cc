@@ -32,6 +32,16 @@ mlir::LogicalResult tensorium::StoreOp::verify() {
   return mlir::success();
 }
 
+mlir::LogicalResult tensorium::ZeroFillOp::verify() {
+  auto element =
+      mlir::dyn_cast<mlir::IntegerType>(getBase().getType().getPointeeType());
+  if (!element || !element.isSignless())
+    return emitOpError("requires a pointer to a signless integer object");
+  if (getCountAttr().getValue().isNegative())
+    return emitOpError("count must be nonnegative");
+  return mlir::success();
+}
+
 mlir::LogicalResult tensorium::PtrCastOp::verify() {
   auto from = getSource().getType().getPointeeType();
   auto to = getResult().getType().getPointeeType();
@@ -76,6 +86,18 @@ mlir::LogicalResult tensorium::GlobalOp::verify() {
   }
   if (mlir::isa<mlir::UnitAttr>(*initial))
     return mlir::success();
+  if (auto dense = mlir::dyn_cast<mlir::DenseIntElementsAttr>(*initial)) {
+    auto array = mlir::dyn_cast<ArrayType>(type);
+    auto shaped = mlir::dyn_cast<mlir::RankedTensorType>(dense.getType());
+    if (!array || !shaped || shaped.getRank() != 1 ||
+        !mlir::isa<mlir::IntegerType>(array.getElementType()) ||
+        !mlir::cast<mlir::IntegerType>(array.getElementType()).isSignless() ||
+        array.getElementType() != shaped.getElementType() ||
+        array.getSize() != static_cast<uint64_t>(shaped.getDimSize(0)))
+      return emitOpError("dense integer initializer must match a "
+                         "one-dimensional integer array");
+    return mlir::success();
+  }
   if (auto bytes = mlir::dyn_cast<mlir::StringAttr>(*initial)) {
     auto array = mlir::dyn_cast<ArrayType>(type);
     if (!array || !array.getElementType().isInteger(8))

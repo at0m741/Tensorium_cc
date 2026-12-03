@@ -61,6 +61,11 @@ IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
     return result(static_cast<std::uint64_t>(literal->val));
   if (auto *literal = dynamic_cast<const CharLitExpr *>(&expr))
     return result(static_cast<std::uint64_t>(literal->value()));
+  if (auto *list = dynamic_cast<const InitListExpr *>(&expr)) {
+    if (list->elements.size() == 1)
+      return evaluateIntegerConstant(*list->elements.front(), target);
+    return {{}, ConstantEvalError::Unsupported};
+  }
   if (auto *cast = dynamic_cast<const ImplicitCastExpr *>(&expr)) {
     if (cast->kind != ImplicitCastKind::Arithmetic)
       return {{}, ConstantEvalError::NotConstant};

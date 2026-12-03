@@ -51,6 +51,12 @@ std::optional<uint64_t> objectSize(const Type &type, const TargetInfo &target) {
 
 mlir::Value MLIRGen::emitExpr(const Expr &expr) {
   using tensorium::createOp;
+  if (auto *list = dynamic_cast<const InitListExpr *>(&expr)) {
+    if (!expr.type->isArray() && list->elements.size() == 1)
+      return emitExpr(*list->elements.front());
+    diag.error(expr.loc, "initializer list cannot be used as an expression");
+    return {};
+  }
   if (expr.type && expr.type->isArray() && expr.isLval) {
     Address address = emitLValue(expr);
     return address ? address.base : mlir::Value{};

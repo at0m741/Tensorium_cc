@@ -30,8 +30,10 @@ Explicit array bounds must currently be positive integer literals. Character
 arrays can infer an omitted bound from a narrow string initializer. Globals
 contain the initialized bytes directly; automatic arrays receive an independent
 complete-object copy at each execution of their declaration, with zero padding
-when needed. An exact character fit may omit the final zero. Brace aggregate
-initializers and variable-length arrays are not implemented. Neither are structs/unions,
+when needed. An exact character fit may omit the final zero. Integer array brace initializers evaluate explicit elements at the declaration
+and use typed `tensorium.zero_fill` operations for omitted elements. LLVM lowers
+the latter to memset with a byte count derived from the target layout. General
+aggregate initializers and variable-length arrays are not implemented. Neither are structs/unions,
 static local storage, function pointers, general explicit pointer casts,
 volatile or atomic accesses, or protected pointers. File-scope object support is
 described in [global objects](globals.md).

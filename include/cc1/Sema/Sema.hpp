@@ -28,6 +28,7 @@ private:
 
   bool declare(Decl *decl, bool global);
   bool initialize(VarDecl *var);
+  bool initializeScalar(Expr *&initializer, Type *type);
   void completeArray(VarDecl *var, int size);
   void analyzeFunction(FuncDecl *fn);
   void analyzeBlock(CompoundStmt *block, bool nested = true);

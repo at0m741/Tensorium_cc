@@ -83,6 +83,13 @@ class Tests:
                         "-o", "abi-program")
             self.run([self.directory / "abi-program"])
 
+    def initializers(self):
+        fixtures = self.fixtures.parent.parent / "CodeGen" / "Initializers" / "valid"
+        for optimization in ("-O0", "-O2"):
+            for source in sorted(fixtures.glob("*.c")):
+                self.driver(optimization, source, "-o", "initializers")
+                self.run([self.directory / "initializers"])
+
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")
         assert (self.directory / "helper.o").stat().st_size > 0

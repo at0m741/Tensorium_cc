@@ -39,7 +39,10 @@ mlir::LogicalResult MLIRGen::emitBlock(const CompoundStmt &block,
       storage[var] = address;
       if (var->init) {
         if (var->type->isArray()) {
-          if (mlir::failed(emitStringArrayInitializer(*var, address)))
+          auto initialized = dynamic_cast<const InitListExpr *>(var->init)
+                                 ? emitIntegerArrayInitializer(*var, address)
+                                 : emitStringArrayInitializer(*var, address);
+          if (mlir::failed(initialized))
             return mlir::failure();
           continue;
         }

@@ -98,7 +98,10 @@ void LocalStorageAnalysis::visitExpr(const Expr *expr) {
     return;
   }
 
-  if (auto *cast = dynamic_cast<const ImplicitCastExpr *>(expr)) {
+  if (auto *list = dynamic_cast<const InitListExpr *>(expr)) {
+    for (auto *element : list->elements)
+      visitExpr(element);
+  } else if (auto *cast = dynamic_cast<const ImplicitCastExpr *>(expr)) {
     visitExpr(cast->operand);
   } else if (auto *cast = dynamic_cast<const CastExpr *>(expr)) {
     visitExpr(cast->operand);

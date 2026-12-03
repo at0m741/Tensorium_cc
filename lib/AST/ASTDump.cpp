@@ -154,6 +154,10 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
     child(ternary->then);
     child(ternary->els);
 
+  } else if (auto *list = dynamic_cast<const InitListExpr *>(node)) {
+    out << "InitListExpr\n";
+    for (auto *element : list->elements)
+      child(element);
   } else if (auto *call = dynamic_cast<const CallExpr *>(node)) {
     out << "CallExpr\n";
     child(call->callee);

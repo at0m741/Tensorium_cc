@@ -106,6 +106,10 @@ expressions. See the [operator test guide](Tests/CodeGen/Operators/README.md)
 and [global object support](docs/globals.md)
 for limitations and test commands.
 
+One-dimensional integer arrays support brace initialization, inferred bounds
+and zero padding for globals and locals. See the
+[initializer guide](Tests/CodeGen/Initializers/README.md).
+
 For hand-written MLIR, supply an explicit `llvm.data_layout` matching the target
 before running `--convert-tensorium-to-llvm`. CC1-generated modules already carry
 this attribute and `llvm.target_triple`. Use tools from the same configured build

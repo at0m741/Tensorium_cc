@@ -147,4 +147,18 @@ def Tensorium_PtrDiffOp : Tensorium_Op<"ptr_diff", [Pure, SameTypeOperands]> {
   let hasVerifier = 1;
 }
 
+def Tensorium_ZeroFillOp : Tensorium_Op<"zero_fill"> {
+  let summary = "Zero a static number of consecutive integer objects";
+  let description = [{
+    Writes zero to count consecutive signless integer objects beginning at base.
+    Count must be nonnegative. The caller must provide live writable storage for
+    the complete range. This is a non-volatile write; it performs no bounds check.
+    The lowering derives each object's allocation stride from the target layout.
+  }];
+  let arguments = (ins Arg<Tensorium_PtrType, "", [MemWrite]>:$base,
+                       I64Attr:$count);
+  let assemblyFormat = "$base `,` $count attr-dict `:` type($base)";
+  let hasVerifier = 1;
+}
+
 #endif

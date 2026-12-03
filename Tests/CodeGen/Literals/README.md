@@ -81,7 +81,8 @@ storage, template reuse, copy placement, large-copy shape and LLVM conversion.
 Native cases cover mutations, loops, redeclarations, typedef bounds, unsigned
 bytes, cross-file arrays and `write` at `-O0` and `-O2`.
 
-Brace/designated initializers, general aggregate copies, static local storage,
+Integer array brace initializers are covered by the [initializer guide](../Initializers/README.md).
+Designated initializers, general aggregate copies, static local storage,
 wide strings and SDK headers remain separate work. External integer/pointer
 variadic calls are covered by the [variadic test guide](../Variadic/README.md).
 

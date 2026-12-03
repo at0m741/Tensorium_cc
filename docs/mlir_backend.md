@@ -69,6 +69,12 @@ external variadic calls; ordinary functions keep their `func` representation.
 and call types. Calls conservatively have unknown memory effects. See the
 [variadic test guide](../Tests/CodeGen/Variadic/README.md).
 
+Integer array brace initializers use typed dense integer global data. For
+automatic arrays, explicit stores stay at the declaration and `tensorium.zero_fill`
+represents omitted elements. Its LLVM lowering uses the target allocation stride
+and pointer width to produce a bulk memset. Scalar brace lists retain SSA where
+eligible. See the [initializer tests](../Tests/CodeGen/Initializers/README.md).
+
 ## Module boundaries
 
 The C frontend stays under `include/cc1` and its existing `lib` directories.

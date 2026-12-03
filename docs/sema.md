@@ -79,8 +79,10 @@ does not yet establish complete C99 static-initializer legality. Tensorium globa
 operations and LLVM lowering are implemented for integer constant initializers,
 null pointer initializers, global scalar/array addresses, constant pointer
 offsets and zero-initialized objects. The shared AST address evaluator preserves
-array dimensions and validates bounds during emission. Brace/designated aggregate initializers
-and static locals remain unfinished.
+array dimensions and validates bounds during emission. Integer array brace lists infer bounds, convert each element and reject excess
+initializers; omitted elements are initialized to zero during generation.
+`InitListExpr` retains the typed initializer structure. More general aggregate
+and designated initializers and static locals remain unfinished.
 
 The [global fixtures](../Tests/CodeGen/Globals/) include successful CodeGen,
 structural checks, native execution cases and rejected initializers. See

@@ -33,9 +33,15 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
       return mlir::failure();
     mlir::Attribute initial;
     if (var.init) {
-      auto *cast = dynamic_cast<const ImplicitCastExpr *>(var.init);
+      const Expr *scalarInitializer = var.init;
+      if (auto *list = dynamic_cast<const InitListExpr *>(scalarInitializer))
+        if (!var.type->isArray() && list->elements.size() == 1)
+          scalarInitializer = list->elements.front();
+      auto *cast = dynamic_cast<const ImplicitCastExpr *>(scalarInitializer);
       if (var.type->isArray()) {
-        initial = getStringArrayInitializer(var);
+        initial = dynamic_cast<const InitListExpr *>(var.init)
+                      ? getIntegerArrayInitializer(var)
+                      : getStringArrayInitializer(var);
         if (!initial)
           return mlir::failure();
       } else if (var.type->isPointer() && cast &&

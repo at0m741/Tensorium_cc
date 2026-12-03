@@ -48,6 +48,11 @@ if(SOURCE MATCHES "global_array_address(32|64|mixed)\\.mlir$")
   endif()
 endif()
 file(MAKE_DIRECTORY "${SCRATCH_DIR}")
+if(SOURCE MATCHES "zero_fill_stride\\.mlir$")
+  if(NOT OUTPUT MATCHES "llvm.intr.memset" OR NOT OUTPUT MATCHES "24 : i64")
+    message(FATAL_ERROR "Zero-fill lowering ignored the target allocation stride: ${OUTPUT}")
+  endif()
+endif()
 file(WRITE "${SCRATCH_DIR}/lowered.mlir" "${OUTPUT}")
 execute_process(
   COMMAND "${TENSORIUM_OPT}" "${SCRATCH_DIR}/lowered.mlir" --convert-tensorium-to-llvm
