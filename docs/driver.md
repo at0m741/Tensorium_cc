@@ -164,6 +164,12 @@ remain separate work. See the [variadic test guide](../Tests/CodeGen/Variadic/RE
 
 ## Scope and validation
 
+Integer narrowing warnings are enabled by default in the frontend. The driver
+accepts `-Wimplicit-int-conversion` and `-Wno-implicit-int-conversion`, applies
+them in command-line order, and forwards the final setting to each C compilation.
+They report source/destination types and target widths, with explanatory notes;
+they do not stop compilation. See [the semantic diagnostic scope](sema.md#integer-conversion-warnings).
+
 This is a native host-target driver. Cross-target selection, sysroot and SDK
 discovery, `-D`/`-U`, `-std`, debug options, dependency files, response files,
 stdin/stdout compilation, LTO, shared-library creation and installation/package

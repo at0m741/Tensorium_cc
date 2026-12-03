@@ -20,7 +20,9 @@ CompilerInstance::CompilerInstance(CompilerInvocation invocation,
       diagnosticOutput(diagnosticOutput),
       diagnostics(this->invocation.inputFile, "", diagnosticOutput,
                   this->invocation.diagnosticColor),
-      sources(diagnostics) {}
+      sources(diagnostics) {
+  diagnostics.setWarningOptions(this->invocation.warningOptions);
+}
 
 bool CompilerInstance::hasMLIRSupport() {
 #ifdef CC1_ENABLE_MLIR

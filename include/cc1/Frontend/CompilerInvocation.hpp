@@ -21,6 +21,7 @@ struct CompilerInvocation {
   std::string inputFile;
   FrontendAction action = FrontendAction::CheckSyntax;
   DiagnosticColor diagnosticColor = DiagnosticColor::Auto;
+  WarningOptions warningOptions;
   LangOptions langOptions = LangOptions::forc99();
   std::vector<std::string> includeDirs;
   std::optional<TargetInfo> target;

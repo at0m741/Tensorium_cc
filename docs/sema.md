@@ -47,6 +47,46 @@ load. Its result has the target's unsigned pointer-sized integer type;
 unevaluated. Incomplete tentative file-scope arrays become one-element arrays
 at the end of the translation unit unless a later declaration completes them.
 
+## Integer conversion warnings
+
+Sema enables `-Wimplicit-int-conversion` by default. It diagnoses an implicit
+conversion to a narrower integer type in a return, scalar/array initializer,
+ordinary assignment or fixed function argument. Each warning includes the C
+source and destination types, their target widths and the conversion context.
+A following note explains the destination range and suggests keeping a wider
+destination or return type when the full value is needed. The return note points
+to the enclosing function declaration.
+
+For example, on a 64-bit target:
+
+```c
+int length(const char *end, const char *begin) {
+    return end - begin;
+}
+```
+
+The pointer difference has type `long` (64 bits), while the declared result is
+`int` (32 bits). The warning explains that values outside
+`[-2147483648, 2147483647]` may change. The same pointer-difference return does
+not narrow on the supported i386 target.
+
+Warnings do not change the typed AST or make compilation fail. Both frontend
+actions and the native driver accept `-Wno-implicit-int-conversion` to disable
+this diagnostic and `-Wimplicit-int-conversion` to enable it again; the last
+switch wins. Messages go to the diagnostic stream, keeping emitted MLIR and
+other output separate.
+
+The diagnostic suppresses supported integer constants that fit, known logical
+results and supported `sizeof` results that fit. Conversions inside unevaluated
+`sizeof` operands are not warned about, but semantic errors are still checked.
+It does not perform general value-range analysis. Same-width signedness changes,
+compound-assignment writeback, floating conversions and printf format checking
+are separate work; absence of a warning does not establish safety.
+
+The tests use real C fixtures in [the conversion cases](../Tests/Sema/fixtures/conversions)
+and exercise i386, x86-64 and AArch64 without requiring MLIR. Driver cases also
+compile and execute the narrowing example through both native executables.
+
 ## File-scope objects (in progress)
 
 The parser now records file-scope initializer expressions in `VarDecl::init`.

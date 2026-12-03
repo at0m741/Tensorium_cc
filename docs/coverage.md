@@ -136,7 +136,7 @@ See [the memory contract](memory.md) and
 | Tensorium-to-LLVM conversion | Supported subset | Converts supported memory, arithmetic, CFG and function operations; explicit valid `llvm.data_layout` is required. |
 | Tensorium-to-MemRef conversion | Compatibility subset | Scalar pointer/storage path with internal signatures and block arguments; general pointer-valued storage and external pointer ABIs are rejected. |
 | MOpt | Analysis/planning integration | Consumes structured `scf.for` and indexed MemRef inputs. CC1 emits CFG loops; automatic reconstruction, vectorization, tiling and unrolling are not implemented. |
-| Diagnostics and debugging | Partial | Frontend diagnostics retain source locations. Most emitted operations use unknown locations; native debug information and comprehensive warnings/flow analysis remain missing. |
+| Diagnostics and debugging | Partial | Located integer narrowing warnings explain target widths and destination ranges for returns, initializers, ordinary assignments and fixed arguments; the frontend and driver provide a disable switch. Most emitted operations use unknown locations; format checking, native debug information and comprehensive warnings/flow analysis remain missing. |
 | Standard library and SDK integration | Partial | Typed external calls are exercised with Clang helpers. Normal system-header compatibility, complete native ABI coverage and hosted-library integration remain unfinished. |
 
 LLVM and platform tools can provide machine-code generation, assembly, linking

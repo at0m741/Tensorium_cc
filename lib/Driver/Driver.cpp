@@ -144,6 +144,9 @@ int compile(const Input &input, size_t index, const std::string &output,
   std::vector<std::string> frontend{"-cc1", "--emit-mlir"};
   if (!options.diagnosticColor.empty())
     frontend.push_back(options.diagnosticColor);
+  frontend.push_back(options.warningOptions.implicitIntConversion
+                         ? "-Wimplicit-int-conversion"
+                         : "-Wno-implicit-int-conversion");
   for (const auto &directory : options.includeDirs)
     frontend.push_back("-I" + directory);
   frontend.push_back("--");

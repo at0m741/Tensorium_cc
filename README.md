@@ -44,6 +44,10 @@ and current limitations. Use `cc1 -fsyntax-only` for semantic checking; explicit
 dumps, `-E` and `--emit-mlir` remain frontend actions. `tensoriumcc` is an
 alternate native driver executable.
 
+Integer narrowing warnings are enabled by default and include target widths and
+an explanatory note. Use `-Wno-implicit-int-conversion` to disable them; see
+[the diagnostic scope](docs/sema.md#integer-conversion-warnings).
+
 A first terminal-output example uses native `write` with a byte buffer:
 
 ```sh

@@ -73,6 +73,7 @@ cc1_add_module(cc1_sema
   lib/Sema/SemaStmt.cpp
   lib/Sema/SemaExpr.cpp
   lib/Sema/SemaConversions.cpp
+  lib/Sema/SemaDiagnostics.cpp
 )
 target_link_libraries(cc1_sema PUBLIC cc1_ast)
 

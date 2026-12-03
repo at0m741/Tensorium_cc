@@ -1,5 +1,17 @@
 add_subdirectory(Parse)
 
+add_executable(cc1_conversion_warning_tests Sema/ConversionWarningTests.cpp)
+target_compile_definitions(cc1_conversion_warning_tests PRIVATE
+  CC1_CONVERSION_WARNING_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Sema/fixtures/conversions")
+target_link_libraries(cc1_conversion_warning_tests PRIVATE
+  cc1_parse cc1_sema cc1_project_options cc1_warnings)
+add_test(NAME sema_conversion_warnings COMMAND cc1_conversion_warning_tests)
+
+add_test(NAME conversion_warnings_cli
+  COMMAND ${CMAKE_COMMAND} -DCC1=$<TARGET_FILE:cc1>
+    -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/Sema/fixtures/conversions
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/CheckConversionWarnings.cmake)
+
 add_executable(cc1_init_list_tests Sema/InitListTests.cpp)
 target_compile_definitions(cc1_init_list_tests PRIVATE
   CC1_INIT_LIST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/CodeGen/Initializers")

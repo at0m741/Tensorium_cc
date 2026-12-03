@@ -1,10 +1,15 @@
 function(cc1_add_memory_program fixture)
   set(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/valid/${fixture}.c")
+  set(WARNING_ARGS)
+  if(fixture STREQUAL "pointer_short")
+    list(APPEND WARNING_ARGS -DEXPECTED_WARNING=-Wimplicit-int-conversion)
+  endif()
   add_test(NAME mlir_memory_${fixture}
     COMMAND ${CMAKE_COMMAND}
       -DCC1=$<TARGET_FILE:cc1>
       -DSOURCE=${SOURCE}
       -DEXPECTED_STATUS=0
+      ${WARNING_ARGS}
       -P ${PROJECT_SOURCE_DIR}/Tests/CheckMLIRFixture.cmake
   )
   set_tests_properties(mlir_memory_${fixture} PROPERTIES TIMEOUT 5)

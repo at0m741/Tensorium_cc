@@ -27,11 +27,16 @@ set_tests_properties(mlir_literal_array_structure PROPERTIES TIMEOUT 10)
 
 foreach(FIXTURE IN ITEMS characters strings loop_storage global_pointer
                          array_initializer array_locals array_loops array_declarations)
+  set(WARNING_ARGS)
+  if(FIXTURE STREQUAL "characters")
+    list(APPEND WARNING_ARGS -DEXPECTED_WARNING=-Wimplicit-int-conversion)
+  endif()
   add_test(NAME mlir_literal_${FIXTURE}
     COMMAND ${CMAKE_COMMAND}
       -DCC1=$<TARGET_FILE:cc1>
       -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/valid/${FIXTURE}.c
       -DEXPECTED_STATUS=0
+      ${WARNING_ARGS}
       -P ${PROJECT_SOURCE_DIR}/Tests/CheckMLIRFixture.cmake)
   if(CC1_MLIR_TRANSLATE AND CC1_RUNTIME_CLANG)
     add_test(NAME mlir_literal_${FIXTURE}_runtime

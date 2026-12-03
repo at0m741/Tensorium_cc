@@ -166,9 +166,10 @@ bool Sema::convert(Expr *&expr, Type *to, const std::string &context) {
   to = unqualified(to);
   if (compatible(to, from, true))
     return true;
-  if (to->isArithmetic() && from->isArithmetic())
+  if (to->isArithmetic() && from->isArithmetic()) {
+    diagnoseIntegerConversion(*expr, from, to, context);
     cast(expr, to, ImplicitCastKind::Arithmetic);
-  else if (to->isPointer() && nullConstant(expr))
+  } else if (to->isPointer() && nullConstant(expr))
     cast(expr, to, ImplicitCastKind::NullToPointer);
   else if (pointerConvertible(to, from))
     cast(expr, to, ImplicitCastKind::Pointer);

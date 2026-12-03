@@ -1,5 +1,6 @@
 #pragma once
 #include "cc1/Basic/SourceLocation.hpp"
+#include "cc1/Basic/WarningOptions.hpp"
 #include <cstddef>
 #include <iostream>
 #include <string>
@@ -27,6 +28,8 @@ public:
   void report(DiagnosticLevel level, SourceLoc loc, const std::string &message,
               size_t length = 1);
   void addSource(const std::string &filename, const std::string &source);
+  void setWarningOptions(WarningOptions options) { _warnings = options; }
+  const WarningOptions &warningOptions() const { return _warnings; }
   void error(SourceLoc loc, const std::string &message, size_t length = 1) {
     report(DiagnosticLevel::Error, loc, message, length);
   }
@@ -51,6 +54,7 @@ private:
   std::ostream &_output;
   bool _useColor;
   size_t _errorCount = 0;
+  WarningOptions _warnings;
   struct SourceText {
     std::string text;
     std::vector<size_t> lineStarts;

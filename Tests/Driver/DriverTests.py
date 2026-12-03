@@ -90,6 +90,24 @@ class Tests:
                 self.driver(optimization, source, "-o", "initializers")
                 self.run([self.directory / "initializers"])
 
+    def conversion_warnings(self):
+        source = self.fixtures.parent.parent / "Sema" / "fixtures" / "conversions" / "native.c"
+        group = "[-Wimplicit-int-conversion]"
+        for flags, enabled in (((), True),
+                               (("-Wimplicit-int-conversion", "-Wno-implicit-int-conversion"), False),
+                               (("-Wno-implicit-int-conversion", "-Wimplicit-int-conversion"), True)):
+            result = self.driver("-fno-color-diagnostics", *flags, source,
+                                 "-o", "conversion-program")
+            assert (group in result.stderr) == enabled, result.stderr
+            if enabled:
+                assert "note:" in result.stderr and "use a wider return type" in result.stderr
+            self.run([self.directory / "conversion-program"])
+        result = self.driver("-Wno-implicit-int-conversion", "-c", source,
+                             "-o", "conversion.o")
+        assert group not in result.stderr, result.stderr
+        self.driver("-Wunknown-tensorium-warning", source, status=1,
+                    contains="unsupported option")
+
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")
         assert (self.directory / "helper.o").stat().st_size > 0

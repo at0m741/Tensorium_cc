@@ -25,6 +25,7 @@ private:
   std::unordered_map<const Decl *, std::vector<VarDecl *>> arrayDeclarations;
   FuncDecl *currentFunction = nullptr;
   unsigned loopDepth = 0;
+  unsigned unevaluatedDepth = 0;
 
   bool declare(Decl *decl, bool global);
   bool initialize(VarDecl *var);
@@ -54,6 +55,8 @@ private:
   void cast(Expr *&expr, Type *to, ImplicitCastKind kind);
   Type *value(Expr *&expr);
   bool convert(Expr *&expr, Type *to, const std::string &context);
+  void diagnoseIntegerConversion(const Expr &expr, Type *from, Type *to,
+                                 const std::string &context);
   void defaultPromote(Expr *&expr);
   Type *fail(SourceLoc loc, const std::string &message);
 };

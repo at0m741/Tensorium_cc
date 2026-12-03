@@ -7,6 +7,7 @@ bool parseCompilerInvocation(int argc, char **argv,
                              CompilerInvocation &invocation,
                              std::ostream &diagnosticOutput) {
   DiagnosticColor color = DiagnosticColor::Auto;
+  WarningOptions warningOptions;
   bool dumpTokens = false;
   bool dumpAst = false;
   bool dumpSema = false;
@@ -24,6 +25,8 @@ bool parseCompilerInvocation(int argc, char **argv,
       color = DiagnosticColor::Always;
     } else if (options && arg == "-fno-color-diagnostics") {
       color = DiagnosticColor::Never;
+    } else if (options && parseWarningOption(arg, warningOptions)) {
+      // Warning switches are applied in command-line order.
     } else if (options && arg == "-fsyntax-only") {
       syntaxOnly = true;
     } else if (options && arg == "--dump-tokens") {
@@ -70,7 +73,8 @@ bool parseCompilerInvocation(int argc, char **argv,
            "[-fsyntax-only|-E|--dump-tokens|--dump-ast|--dump-sema|--emit-mlir]"
            " [-I "
            "directory] "
-           "[-fcolor-diagnostics|-fno-color-diagnostics] <file.c>\n";
+           "[-fcolor-diagnostics|-fno-color-diagnostics] "
+           "[-W[no-]implicit-int-conversion] <file.c>\n";
     return false;
   }
 
@@ -91,6 +95,7 @@ bool parseCompilerInvocation(int argc, char **argv,
 
   invocation.inputFile = filename;
   invocation.diagnosticColor = color;
+  invocation.warningOptions = warningOptions;
   invocation.includeDirs = std::move(includeDirs);
   invocation.action = preprocessOnly ? FrontendAction::Preprocess
                       : dumpTokens   ? FrontendAction::DumpTokens

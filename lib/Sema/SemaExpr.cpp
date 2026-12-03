@@ -288,8 +288,10 @@ Type *Sema::analyzeExpr(Expr *&expr) {
     result = types.qualified(field->type, q);
     expr->isLval = m->arrow || m->base->isLval;
   } else if (auto *s = dynamic_cast<SizeofExpr *>(expr)) {
+    ++unevaluatedDepth;
     Type *operand = s->ofType ? normalizeType(s->operandType, s->loc)
                               : analyzeExpr(s->expr);
+    --unevaluatedDepth;
     s->operandType = operand;
     if (!operand)
       return nullptr;

@@ -51,6 +51,8 @@ bool parseOptions(int argc, char **argv, DriverOptions &options,
     } else if (parseFlags && (arg == "-fcolor-diagnostics" ||
                               arg == "-fno-color-diagnostics")) {
       options.diagnosticColor = arg;
+    } else if (parseFlags && parseWarningOption(arg, options.warningOptions)) {
+      // Forward the final warning configuration to each frontend invocation.
     } else if (parseFlags && arg == "-c") {
       object = true;
     } else if (parseFlags && arg == "-S") {
@@ -139,6 +141,7 @@ void printHelp(std::ostream &output, const std::string &programName) {
          "  -L DIR, -l NAME     Add a native library search path or library\n"
          "  -O0|-O1|-O2|-O3|-Os|-Oz  Select native backend optimization\n"
          "  -v                  Print commands as they execute\n"
+         "  -W[no-]implicit-int-conversion  Control integer narrowing warnings (on)\n"
          "  --cc1=PATH --tensorium-opt=PATH --mlir-translate=PATH "
          "--clang=PATH\n"
          "                      Override a pipeline tool\n"

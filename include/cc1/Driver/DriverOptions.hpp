@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cc1/Basic/WarningOptions.hpp"
 #include <iosfwd>
 #include <string>
 #include <vector>
@@ -19,6 +20,7 @@ struct DriverOptions {
   std::string optimization = "-O0";
   std::string cc1, optimizer, translator, clang;
   std::string diagnosticColor;
+  WarningOptions warningOptions;
   bool help = false;
   bool version = false;
   bool verbose = false;
