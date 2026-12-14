@@ -30,7 +30,8 @@ C source -> lexer/preprocessor -> parser -> typed AST
          -> LLVM dialect -> LLVM IR -> native compilation and execution
 ```
 
-CC1 performs the frontend and optional raw MLIR generation. `tensorium-opt`
+CC1 emits raw MLIR by default. [Optimization levels](driver.md#optimization-levels)
+enable canonicalization and common subexpression elimination. `tensorium-opt`
 performs project conversions. In MLIR builds, `cc1` uses the shared native
 driver to orchestrate those tools, LLVM IR translation and Clang compilation/
 linking across translation units. Explicit frontend actions bypass native

@@ -20,6 +20,7 @@ enum class FrontendAction {
 struct CompilerInvocation {
   std::string inputFile;
   FrontendAction action = FrontendAction::CheckSyntax;
+  std::string optimization = "-O0";
   DiagnosticColor diagnosticColor = DiagnosticColor::Auto;
   WarningOptions warningOptions;
   LangOptions langOptions = LangOptions::forc99();

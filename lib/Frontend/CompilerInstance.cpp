@@ -8,6 +8,8 @@
 #ifdef CC1_ENABLE_MLIR
 #include "cc1/CodeGen/MLIRGen.hpp"
 #include "llvm/Support/raw_ostream.h"
+#include "mlir/Pass/PassManager.h"
+#include "mlir/Transforms/Passes.h"
 #endif
 #include <fstream>
 #include <ostream>
@@ -124,6 +126,17 @@ bool CompilerInstance::execute() {
     auto module = generator.generate(*unit);
     if (!module)
       return false;
+
+    if (invocation.optimization != "-O0") {
+      mlir::PassManager passes(&context);
+      passes.addPass(mlir::createCanonicalizerPass());
+      if (invocation.optimization != "-O1")
+        passes.addPass(mlir::createCSEPass());
+      if (mlir::failed(passes.run(*module))) {
+        diagnostics.error({}, "MLIR optimization failed");
+        return false;
+      }
+    }
 
     std::string text;
     llvm::raw_string_ostream stream(text);

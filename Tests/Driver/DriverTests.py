@@ -239,8 +239,11 @@ class Tests:
     def optimization(self):
         result = self.driver("-v", "-O2", self.includes(), self.source("main.c"),
                              self.source("helper.c"), "-o", "optimized")
-        for phase in ("--emit-mlir", "--convert-tensorium-to-llvm", "--mlir-to-llvmir", "-O2"):
+        for phase in ("--emit-mlir", "--convert-tensorium-to-llvm", "--mlir-to-llvmir"):
             assert phase in result.stderr
+        for phase in ('"--emit-mlir"', '"-x" "ir"'):
+            commands = [line for line in result.stderr.splitlines() if phase in line]
+            assert len(commands) == 2 and all('"-O2"' in line for line in commands), result
         self.run([self.directory / "optimized"])
 
     def preflight(self):
@@ -274,6 +277,19 @@ class Tests:
         for flags in (("--emit-mlir",), ("-cc1", "--emit-mlir")):
             result = self.driver(*flags, self.includes(), source, configured=False)
             assert "func.func @add" in result.stdout
+        fixture = self.source("optimization.c")
+        raw = self.driver("--emit-mlir", fixture, configured=False).stdout
+        assert raw.count("arith.addi") == 3, raw
+        for level in ("-O2", "-O3", "-Os", "-Oz"):
+            result = self.driver(level, fixture, "--emit-mlir", configured=False)
+            assert result.stdout.count("arith.addi") == 1, result
+            assert "func.func @mix" in result.stdout and not result.stderr, result
+        result = self.driver("-cc1", "--emit-mlir", fixture, "-O1", configured=False)
+        assert "arith.constant 0" not in result.stdout and "func.func @identity" in result.stdout
+        result = self.driver("--emit-mlir", "-O2", fixture, "-O0", configured=False)
+        assert result.stdout == raw, result
+        self.driver("--emit-mlir", fixture, "-O4", configured=False, status=1,
+                    contains="unknown option '-O4'")
         for flag, marker in (("--dump-ast", "TranslationUnit"),
                              ("--dump-sema", "TranslationUnit"),
                              ("--dump-tokens", "add"), ("-E", "add")):

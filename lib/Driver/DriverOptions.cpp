@@ -1,4 +1,5 @@
 #include "cc1/Driver/DriverOptions.hpp"
+#include "cc1/Basic/OptimizationOptions.hpp"
 #include <ostream>
 
 namespace cc1::driver {
@@ -86,8 +87,7 @@ bool parseOptions(int argc, char **argv, DriverOptions &options,
         return false;
       options.inputs.push_back(
           {arg.substr(0, 2) + value, InputKind::LinkOption});
-    } else if (parseFlags && (arg == "-O0" || arg == "-O1" || arg == "-O2" ||
-                              arg == "-O3" || arg == "-Os" || arg == "-Oz")) {
+    } else if (parseFlags && isOptimizationOption(arg)) {
       options.optimization = arg;
     } else if (parseFlags && (arg.rfind("--cc1=", 0) == 0 ||
                               arg.rfind("--tensorium-opt=", 0) == 0 ||
@@ -153,7 +153,7 @@ void printHelp(std::ostream &output, const std::string &programName) {
          "  -isysroot DIR       Select the SDK root for headers and linking\n"
          "  -nostdinc           Disable default header directories\n"
          "  -L DIR, -l NAME     Add a native library search path or library\n"
-         "  -O0|-O1|-O2|-O3|-Os|-Oz  Select native backend optimization\n"
+         "  -O0|-O1|-O2|-O3|-Os|-Oz  Select MLIR and native optimization\n"
          "  -v                  Print commands as they execute\n"
          "  -W[no-]implicit-int-conversion  Control integer narrowing warnings (on)\n"
          "  --cc1=PATH --tensorium-opt=PATH --mlir-translate=PATH "

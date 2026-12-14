@@ -156,7 +156,7 @@ int compile(const Input &input, size_t index, const std::string &output,
   auto raw = workspace.file(index, ".mlir");
   auto lowered = workspace.file(index, ".llvm.mlir");
   auto ir = workspace.file(index, ".ll");
-  std::vector<std::string> frontend{"-cc1", "--emit-mlir"};
+  std::vector<std::string> frontend{"-cc1", "--emit-mlir", options.optimization};
   if (!options.diagnosticColor.empty())
     frontend.push_back(options.diagnosticColor);
   frontend.push_back(options.warningOptions.implicitIntConversion

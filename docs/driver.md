@@ -19,7 +19,8 @@ build-mlir/cc1 -I include main.c utils.c -o program
 build-mlir/cc1 main.c utils.o libsupport.a -o program
 build-mlir/cc1 main.c -L lib -lsupport -o program
 
-# Emit assembly or select native backend optimization.
+# Inspect optimized Tensorium MLIR or generate native code.
+build-mlir/cc1 -O2 source.c --emit-mlir
 build-mlir/cc1 -S source.c -o source.s
 build-mlir/cc1 -O2 main.c utils.c -o program
 ```
@@ -34,10 +35,24 @@ Library flags retain their order relative to input objects and sources.
 
 Supported options include `-c`, `-S`, `-o`, `-I`, `-isystem`, `-isysroot`,
 `-nostdinc`, `-L`, `-l`, `-v`, `--help`,
-`--version`, `--`, and `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Oz`. The default
-optimization is `-O0`. Optimization options select Clang's native backend
-optimization; they do not enable new Tensorium or MOpt transformation passes.
+`--version`, `--`, and `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Oz`.
 Unrecognized options and unsupported input formats are diagnosed.
+
+## Optimization levels
+
+The last optimization flag wins. Both `cc1 --emit-mlir` and native compilation
+use the same MLIR passes before lowering to LLVM.
+
+| Level | Tensorium MLIR |
+| --- | --- |
+| `-O0` (default) | Raw CodeGen output |
+| `-O1` | Canonicalization |
+| `-O2`, `-O3`, `-Os`, `-Oz` | Canonicalization followed by common subexpression elimination |
+
+These passes can simplify arithmetic and reuse repeated expressions. They do
+not promote Tensorium allocations to SSA or run MOpt. Native builds also pass
+the selected level to Clang for LLVM IR optimization and machine code generation.
+Use `cc1 -O2 -S source.c` to inspect the resulting assembly.
 
 ## System headers
 
@@ -134,7 +149,7 @@ forwarded by native compilation.
 
 The reserved first argument `-cc1` selects the internal frontend explicitly;
 `cc1 -cc1 source.c` performs semantic checking and
-`cc1 -cc1 --emit-mlir source.c` emits raw MLIR. The native driver uses this entry
+`cc1 -cc1 --emit-mlir source.c` emits raw MLIR by default. The native driver uses this entry
 point as a subprocess. Without MLIR support, `cc1` retains its original default
 syntax/semantic checking behavior and does not provide native output actions.
 

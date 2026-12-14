@@ -1,4 +1,5 @@
 #include "cc1/Frontend/CompilerInvocation.hpp"
+#include "cc1/Basic/OptimizationOptions.hpp"
 #include "cc1/Frontend/CompilerInstance.hpp"
 #include <ostream>
 #include <utility>
@@ -25,6 +26,8 @@ bool parseCompilerInvocation(int argc, char **argv,
       color = DiagnosticColor::Always;
     } else if (options && arg == "-fno-color-diagnostics") {
       color = DiagnosticColor::Never;
+    } else if (options && isOptimizationOption(arg)) {
+      invocation.optimization = arg;
     } else if (options && parseWarningOption(arg, warningOptions)) {
       // Warning switches are applied in command-line order.
     } else if (options && arg == "-fsyntax-only") {
@@ -68,10 +71,13 @@ bool parseCompilerInvocation(int argc, char **argv,
       } else {
         includeDirs.push_back(arg.substr(2));
       }
-    } else if ((options && !arg.empty() && arg[0] == '-') || filename) {
+    } else if (options && !arg.empty() && arg[0] == '-') {
       DiagnosticEngine diagnostics("cc1", "", diagnosticOutput, color);
-      diagnostics.error({}, filename ? "expected a single input file"
-                                     : "unknown option '" + arg + "'");
+      diagnostics.error({}, "unknown option '" + arg + "'");
+      return false;
+    } else if (filename) {
+      DiagnosticEngine diagnostics("cc1", "", diagnosticOutput, color);
+      diagnostics.error({}, "expected a single input file");
       return false;
     } else {
       filename = argv[i];
@@ -84,7 +90,7 @@ bool parseCompilerInvocation(int argc, char **argv,
         << "usage: cc1 "
            "[-fsyntax-only|-E|--dump-tokens|--dump-ast|--dump-sema|--emit-mlir]"
            " [-I directory] [-isystem directory] [-isysroot directory] "
-           "[-nostdinc] "
+           "[-nostdinc] [-O0|-O1|-O2|-O3|-Os|-Oz] "
            "[-fcolor-diagnostics|-fno-color-diagnostics] "
            "[-W[no-]implicit-int-conversion] <file.c>\n";
     return false;

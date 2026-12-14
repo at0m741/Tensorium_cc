@@ -169,7 +169,7 @@ if(CC1_ENABLE_MLIR)
     MLIRControlFlowDialect
   )
 
-  target_link_libraries(cc1_frontend PRIVATE cc1_codegen)
+  target_link_libraries(cc1_frontend PRIVATE cc1_codegen MLIRPass MLIRTransforms)
   target_compile_definitions(cc1_frontend PRIVATE CC1_ENABLE_MLIR=1)
   add_subdirectory(lib/Driver)
   target_link_libraries(cc1 PRIVATE cc1_driver)
