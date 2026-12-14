@@ -44,38 +44,42 @@ bool Sema::compatible(Type *a, Type *b, bool ignoreQuals) const {
   }
 }
 
-Type *Sema::normalizeType(Type *t, SourceLoc loc) {
+Type *Sema::normalizeType(Type *t, SourceLoc loc, Scope *parameters) {
   if (!t)
     return nullptr;
+  auto normalizeChild = [&](Type *&child) {
+    Type *normalized = normalizeType(child, loc);
+    if (!normalized)
+      return false;
+    child = normalized;
+    return true;
+  };
   switch (t->kind) {
   case Type::TYPEDEF:
     return normalizeType(t->underlying, loc);
   case Type::STRUCT:
   case Type::UNION:
-  case Type::ENUM: {
-    const auto &name = t->tagName();
-    if (name.empty())
-      return t;
-    auto inserted = tags.emplace(name, t);
-    Type *canonical = inserted.first->second;
-    if (canonical->kind != t->kind)
-      return fail(loc, "conflicting tag kind for '" + name + "'");
-    if (t->recordDecl &&
-        !t->recordDecl->redeclare(*canonical->getRecordDecl()))
-      return fail(loc, "conflicting record identity for '" + name + "'");
-    return canonical->quals == t->quals ? canonical
-                                        : types.qualified(canonical, t->quals);
-  }
+  case Type::ENUM:
+    return resolveTag(t, loc, false);
   case Type::POINTER:
-    t->pointee = normalizeType(t->pointee, loc);
+    if (!normalizeChild(t->pointee))
+      return nullptr;
     break;
   case Type::ARRAY:
-    t->elemType = normalizeType(t->elemType, loc);
+    if (!normalizeChild(t->elemType))
+      return nullptr;
     break;
   case Type::FUNCTION:
-    t->retType = normalizeType(t->retType, loc);
+    if (!normalizeChild(t->retType))
+      return nullptr;
+    // Tags introduced by a prototype expire at its closing parenthesis.
+    // A definition reuses its parameter scope for the outermost body block.
+    symbols.push();
     for (auto *&p : t->params) {
-      p = normalizeType(p, loc);
+      if (!normalizeChild(p)) {
+        symbols.pop();
+        return nullptr;
+      }
       // Check array bounds and element types before parameter adjustment.
       if (p && p->isArray())
         validateType(p, loc);
@@ -84,6 +88,10 @@ Type *Sema::normalizeType(Type *t, SourceLoc loc) {
       else if (p && p->isFunction())
         p = types.ptrTo(p);
     }
+    if (parameters)
+      *parameters = symbols.pop();
+    else
+      symbols.pop();
     break;
   default:
     break;
@@ -119,6 +127,8 @@ bool Sema::validateType(Type *t, SourceLoc loc) {
       return false;
     }
     for (auto *p : t->params) {
+      if (!p)
+        return false;
       if (p->isVoid()) {
         fail(loc, "parameter cannot have void type");
         return false;
@@ -130,10 +140,14 @@ bool Sema::validateType(Type *t, SourceLoc loc) {
   return true;
 }
 
-bool Sema::declare(Decl *d, bool global) {
-  d->type = normalizeType(d->type, d->loc);
-  if (!validateType(d->type, d->loc))
+bool Sema::declare(Decl *d, bool global, Scope *parameters) {
+  const bool standalone =
+      dynamic_cast<RecordDecl *>(d) || dynamic_cast<EnumDecl *>(d);
+  Type *normalized = standalone ? resolveTag(d->type, d->loc, true)
+                                : normalizeType(d->type, d->loc, parameters);
+  if (!validateType(normalized, d->loc))
     return false;
+  d->type = normalized;
   if (auto *record = dynamic_cast<RecordDecl *>(d)) {
     d->canonicalDecl = record->getCanonicalRecord();
     return true;

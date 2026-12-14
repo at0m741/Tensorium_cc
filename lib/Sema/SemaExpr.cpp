@@ -6,9 +6,23 @@
 using cc1::sema_detail::assignment;
 using cc1::sema_detail::compoundOperation;
 
+namespace {
+bool containsConstObject(const Type &type) {
+  if (type.quals.isConst)
+    return true;
+  if (type.isArray())
+    return containsConstObject(*type.elemType);
+  if (auto *record = type.getRecordDecl())
+    for (auto *field : record->getFields())
+      if (containsConstObject(*field->type))
+        return true;
+  return false;
+}
+} // namespace
+
 bool Sema::modifiable(const Expr *e) const {
-  return e && e->type && e->isLval && !e->type->quals.isConst &&
-         !e->type->isArray() && e->type->isComplete();
+  return e && e->type && e->isLval && !e->type->isArray() &&
+         e->type->isComplete() && !containsConstObject(*e->type);
 }
 
 bool Sema::objectPointer(Type *t) const {
@@ -132,6 +146,9 @@ Type *Sema::analyzeBinary(BinaryExpr *e) {
     return nullptr;
   if (!assignment(e->op))
     return binaryType(e->op, e->lhs, e->rhs, e->loc);
+  if (a->isArray() && e->op == BinaryOp::ASSIGN)
+    return fail(e->loc, "assignment requires a modifiable lvalue: array '" +
+                            a->str() + "' cannot be assigned as a whole");
   if (!modifiable(e->lhs))
     return fail(e->loc, "assignment requires a modifiable lvalue");
   if (e->op == BinaryOp::ASSIGN) {
@@ -212,7 +229,12 @@ Type *Sema::analyzeExpr(Expr *&expr) {
     expr->isLval = true;
   } else if (auto *id = dynamic_cast<IdentExpr *>(expr)) {
     id->decl = symbols.lookup(id->name);
-    if (!id->decl || dynamic_cast<TypedefDecl *>(id->decl))
+    if (auto *alias = dynamic_cast<TypedefDecl *>(id->decl)) {
+      fail(id->loc, "expected a value, found typedef name '" + id->name + "'");
+      diag.note(alias->loc, "typedef declared here");
+      return nullptr;
+    }
+    if (!id->decl)
       return fail(id->loc, "use of undeclared identifier '" + id->name + "'");
     result = id->decl->type;
     expr->isLval = !result->isFunction();
@@ -272,15 +294,24 @@ Type *Sema::analyzeExpr(Expr *&expr) {
       return nullptr;
     if (m->arrow) {
       base = value(m->base);
+      if (base->isStruct() || base->isUnion())
+        return fail(m->loc,
+                    "arrow member access requires a pointer; use '.' for '" +
+                        base->str() + "'");
       if (!base->isPointer())
         return fail(m->loc, "arrow member access requires a pointer");
       base = base->pointee;
+    } else if (base->isPointer() && base->pointee->getRecordDecl()) {
+      return fail(
+          m->loc,
+          "member access through a pointer requires '->' instead of '.'");
     }
     if (!(base->isStruct() || base->isUnion()) || !base->isComplete())
       return fail(m->loc, "member access requires a complete struct or union");
     auto *field = base->getRecordDecl()->findField(m->member);
     if (!field)
-      return fail(m->loc, "no member named '" + m->member + "'");
+      return fail(m->loc, "no member named '" + m->member + "' in '" +
+                              base->str() + "'");
     m->field = field;
     Qualifiers q{base->quals.isConst || field->type->quals.isConst,
                  base->quals.isVolatile || field->type->quals.isVolatile};

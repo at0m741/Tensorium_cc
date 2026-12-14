@@ -89,7 +89,8 @@ Primary sources:
 | `do`/`while`, `switch`/`case`, labels and `goto` | Missing syntax | AST node placeholders do not provide a parser, Sema or CodeGen implementation. |
 | File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array/string addresses, constant pointer offsets, character-array string data and zero-initialized objects lower to LLVM. Integer array brace lists also lower to constant data. General aggregate initialization remains unfinished. |
 | Static local objects | Partial frontend | Persistent storage, initialization and CodeGen remain missing. |
-| Struct/union/enum definitions | Missing syntax | Forward tags exist, but definitions, enumerators and useful member access are unavailable. |
+| Struct and union definitions | Frontend subset | Named and anonymous record types, scoped tags, forward declarations, recursive pointers, nested fields, fixed arrays and qualified `.` and `->` access pass [semantic analysis](sema.md). Native record generation remains unfinished. |
+| Enum definitions | Missing syntax | Forward tags exist. Enum bodies and enumerators remain unsupported. |
 | Record layout and aggregate ABI | Missing | Field offsets, bit-fields, flexible array members, aggregate copies and native argument/result classification need implementation. |
 | Aggregate and designated initializers | Partial | One-dimensional integer arrays accept brace lists, inferred sizes, scalar conversions and zero padding. Character arrays also accept string initializers. Multidimensional, record/union, pointer/floating array lists and designated initialization remain unfinished. |
 | Compound literals | Missing | C99 expressions such as `(struct Point){1, 2}` need syntax, type checking and storage semantics. |
@@ -204,7 +205,7 @@ For the first practical multi-file C project:
    including canonical symbols, initialization, reads/writes and linkage cases.
 2. Extend brace lists to multidimensional/record initialization and implement designators.
 3. Extend the native driver with SDK/system include discovery and common build flags.
-4. Implement basic records, layout, member access and initialization.
+4. Implement target record layout, native member addressing and initialization.
 5. Extend pointer conversions, function signatures and library-call compatibility.
 
 Track completion using programs with several `.c`/`.h` files, global state,

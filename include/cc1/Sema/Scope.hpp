@@ -5,4 +5,5 @@
 
 struct Scope {
   std::unordered_map<std::string, Decl *> ordinary;
+  std::unordered_map<std::string, Type *> tags;
 };

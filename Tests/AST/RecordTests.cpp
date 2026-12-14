@@ -170,20 +170,91 @@ void completesOnceAndPreservesOwnership() {
          "anonymous record identities were merged");
 }
 
-void preservesTheCurrentFrontendBoundary() {
-  Fixture incomplete("incomplete_member");
-  expect(!incomplete.diag.hasErrors(),
-         "incomplete-member fixture did not parse");
-  Sema sema(incomplete.ast, incomplete.diag, incomplete.target);
-  expect(!sema.analyze(*incomplete.unit) &&
-             incomplete.output.str().find(
-                 "member access requires a complete") != std::string::npos,
-         "incomplete member access became accepted");
+void parsesAndChecksDefinitions() {
   Fixture definition("definition");
-  expect(definition.diag.hasErrors() &&
-             definition.output.str().find(
-                 "definitions are not implemented yet") != std::string::npos,
-         "this representation change unexpectedly enabled record syntax");
+  expect(!definition.diag.hasErrors() && definition.unit->decls.size() == 1,
+         "failed to parse recursive record");
+  auto *node = dynamic_cast<StructDecl *>(definition.unit->decls.front());
+  expect(node && node->hasBody() && !node->isComplete() &&
+             node->declaredFields().size() == 2,
+         "parser should retain the body until semantic completion");
+  std::ostringstream dump;
+  dumpAST(definition.unit, dump);
+  expect(dump.str().find("FieldDecl next index=1") != std::string::npos,
+         "untyped dump lost record members");
+  Sema sema(definition.ast, definition.diag, definition.target);
+  expect(sema.analyze(*definition.unit), "failed to complete recursive record");
+  auto *next = node->findField("next");
+  expect(next && next->type->isPointer() &&
+             next->type->pointee->getRecordDecl() == node &&
+             next->loc.line == 3 && next->loc.col == 18,
+         "recursive field identity or identifier location was lost");
+  for (auto *name : {"nested", "scopes", "name_buffer"}) {
+    Fixture valid(name);
+    Sema checker(valid.ast, valid.diag, valid.target);
+    if (valid.diag.hasErrors() || !checker.analyze(*valid.unit))
+      throw std::runtime_error(valid.output.str());
+  }
+}
+
+void rejectsInvalidRecords() {
+  struct Case {
+    const char *name;
+    const char *message;
+    bool parseError = false;
+  };
+  const Case cases[] = {
+      {"incomplete_member", "member access requires a complete"},
+      {"before_definition", "member access requires a complete"},
+      {"duplicate", "duplicate member 'x'"},
+      {"redefinition", "redefinition of 'struct Data'"},
+      {"recursive", "cannot contain itself by value"},
+      {"inline_invalid", "cannot contain itself by value"},
+      {"conflicting_tag", "conflicting tag kind"},
+      {"invalid_arrow", "arrow member access requires a pointer"},
+      {"invalid_dot", "requires '->' instead of '.'"},
+      {"typedef_dot", "cannot access a member of typedef name 'lol'", true},
+      {"typedef_arrow", "cannot access a member of typedef name 'lol'", true},
+      {"typedef_value", "expected a value, found typedef name 'lol'"},
+      {"array_assignment", "array 'char[100]' cannot be assigned as a whole"},
+      {"recursive_array", "array element type must be a complete"},
+      {"incomplete_field", "incomplete or invalid object type"},
+      {"void_field", "incomplete or invalid object type"},
+      {"function_field", "incomplete or invalid object type"},
+      {"unknown_member", "no member named 'missing'"},
+      {"const_array", "modifiable lvalue"},
+      {"const_copy", "modifiable lvalue"},
+      {"shadow", "incompatible assignment"},
+      {"prototype", "conflicting declaration of 'visit'"},
+      {"flexible", "flexible array members"},
+      {"bit_field", "bit-fields", true},
+      {"empty", "empty record", true},
+      {"missing_name", "expected a field name", true},
+      {"missing_brace", "expected '}'", true},
+      {"missing_semicolon", "expected ';'", true},
+  };
+  for (const auto &test : cases) {
+    Fixture fixture(test.name);
+    if (fixture.diag.hasErrors() != test.parseError)
+      throw std::runtime_error(fixture.path + ": wrong stage\n" +
+                               fixture.output.str());
+    if (!test.parseError) {
+      Sema checker(fixture.ast, fixture.diag, fixture.target);
+      if (checker.analyze(*fixture.unit))
+        throw std::runtime_error("accepted invalid record in " + fixture.path);
+    }
+    if (fixture.output.str().find(test.message) == std::string::npos)
+      throw std::runtime_error(fixture.path + ": " + fixture.output.str());
+    if (std::string(test.name) == "duplicate") {
+      const auto &records = fixture.diag.diagnostics();
+      expect(records.size() == 2 && records[0].line == 3 &&
+                 records[1].level == DiagnosticLevel::Note &&
+                 records[1].line == 2 &&
+                 !fixture.unit->decls.front()->type->isComplete(),
+             "duplicate must identify both fields and leave the record "
+             "incomplete");
+    }
+  }
 }
 
 void resolvesMembersThroughTheSharedDefinition() {
@@ -192,12 +263,6 @@ void resolvesMembersThroughTheSharedDefinition() {
     expect(!fixture.diag.hasErrors(), "member fixture did not parse");
     auto *record = dynamic_cast<RecordDecl *>(fixture.unit->decls.front());
     expect(record, "member fixture lost its forward declaration");
-    // Supply the checked definition through the model API. Parsing record
-    // bodies belongs to the next stage; member syntax already exists in the
-    // frontend.
-    auto *value = field(fixture.ast, "value", fixture.ast.getTypes().intTy());
-    expect(record->completeDefinition({value}),
-           "could not provide a definition");
     Sema sema(fixture.ast, fixture.diag, fixture.target);
     if (std::string(name) == "const_member") {
       expect(!sema.analyze(*fixture.unit) &&
@@ -207,6 +272,9 @@ void resolvesMembersThroughTheSharedDefinition() {
       continue;
     }
     expect(sema.analyze(*fixture.unit), "member resolution failed");
+    auto *value = record->findField("value");
+    expect(value && record->getDefinition() == fixture.unit->decls[1],
+           "forward declaration did not reach the parsed definition");
     unsigned reads = 0;
     for (auto *decl : fixture.unit->decls) {
       auto *fn = dynamic_cast<FuncDecl *>(decl);
@@ -234,7 +302,8 @@ int main() {
   try {
     sharesIdentityAcrossParsedReferencesAndQualification();
     completesOnceAndPreservesOwnership();
-    preservesTheCurrentFrontendBoundary();
+    parsesAndChecksDefinitions();
+    rejectsInvalidRecords();
     resolvesMembersThroughTheSharedDefinition();
     std::cout << "[PASSED] record identity, qualification, completion and "
                  "field ownership\n";

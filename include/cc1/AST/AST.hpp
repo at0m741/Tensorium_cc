@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 struct Type;
@@ -232,6 +233,8 @@ struct Decl : Node {
   std::string name;
   Type *type = nullptr;
   Decl *canonicalDecl = nullptr;
+  // A body written in this declaration, e.g. typedef struct { ... } T.
+  RecordDecl *inlineRecord = nullptr;
 };
 
 struct VarDecl : Decl {
@@ -265,13 +268,19 @@ struct RecordDecl : Decl {
   RecordDecl *getCanonicalRecord() const;
   RecordDecl *getDefinition() const;
   bool isComplete() const { return getDefinition() != nullptr; }
+  bool hasBody() const { return !fields.empty(); }
+  const std::vector<FieldDecl *> &declaredFields() const { return fields; }
+  bool setParsedFields(std::vector<FieldDecl *> members);
   const std::vector<FieldDecl *> &getFields() const;
   FieldDecl *findField(const std::string &name) const;
 
   // Link an incomplete redeclaration without copying a definition or its fields.
   bool redeclare(RecordDecl &previous);
   // Complete once, after semantic validation. No target layout is stored here.
-  bool completeDefinition(std::vector<FieldDecl *> fields);
+  bool completeDefinition();
+  bool completeDefinition(std::vector<FieldDecl *> members) {
+    return setParsedFields(std::move(members)) && completeDefinition();
+  }
 
 private:
   RecordDecl *definition = nullptr;

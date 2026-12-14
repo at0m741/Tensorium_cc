@@ -61,6 +61,7 @@ target_link_libraries(cc1_lex PUBLIC cc1_basic)
 cc1_add_module(cc1_parse
   lib/Parse/Parser.cpp
   lib/Parse/ParseDecl.cpp
+  lib/Parse/ParseRecord.cpp
   lib/Parse/ParseInit.cpp
   lib/Parse/ParseStmt.cpp
   lib/Parse/ParseExpr.cpp
@@ -70,6 +71,7 @@ target_link_libraries(cc1_parse PUBLIC cc1_ast cc1_lex)
 cc1_add_module(cc1_sema
   lib/Sema/Sema.cpp
   lib/Sema/SemaDecl.cpp
+  lib/Sema/SemaRecord.cpp
   lib/Sema/SemaInit.cpp
   lib/Sema/SemaStmt.cpp
   lib/Sema/SemaExpr.cpp

@@ -285,7 +285,7 @@ Expr *Parser::parsePostfix(Expr *base) {
         return base;
       }
       auto *mem = ast.create<MemberExpr>();
-      mem->loc = base->loc;
+      mem->loc = _cur.loc;
       mem->base = base;
       mem->arrow = arrow;
       mem->member = _cur.text;

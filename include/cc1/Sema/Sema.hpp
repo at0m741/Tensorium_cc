@@ -4,6 +4,7 @@
 #include "cc1/Basic/TargetInfo.hpp"
 #include "cc1/Sema/SymbolTable.hpp"
 #include <unordered_map>
+#include <unordered_set>
 
 // A successful run annotates every expression and resolves every identifier.
 // Inserted conversions belong to ASTContext and outlive this analyzer.
@@ -19,7 +20,8 @@ private:
   DiagnosticEngine &diag;
   const TargetInfo &target;
   SymbolTable symbols;
-  std::unordered_map<std::string, Type *> tags;
+  std::unordered_set<RecordDecl *> resolvedRecords;
+  std::unordered_set<RecordDecl *> definingRecords;
   std::unordered_map<Decl *, FuncDecl *> definitions;
   std::unordered_map<const Decl *, const VarDecl *> globalObjectDefinitions;
   std::unordered_map<const Decl *, std::vector<VarDecl *>> arrayDeclarations;
@@ -27,11 +29,11 @@ private:
   unsigned loopDepth = 0;
   unsigned unevaluatedDepth = 0;
 
-  bool declare(Decl *decl, bool global);
+  bool declare(Decl *decl, bool global, Scope *parameters = nullptr);
   bool initialize(VarDecl *var);
   bool initializeScalar(Expr *&initializer, Type *type);
   void completeArray(VarDecl *var, int size);
-  void analyzeFunction(FuncDecl *fn);
+  void analyzeFunction(FuncDecl *fn, Scope parameters);
   void analyzeBlock(CompoundStmt *block, bool nested = true);
   void analyzeNode(Node *node);
   Type *analyzeExpr(Expr *&expr);
@@ -39,7 +41,9 @@ private:
   Type *analyzeBinary(BinaryExpr *expr);
   Type *binaryType(BinaryOp op, Expr *&lhs, Expr *&rhs, SourceLoc loc);
   Type *analyzeConditional(TernaryExpr *expr);
-  Type *normalizeType(Type *type, SourceLoc loc);
+  Type *normalizeType(Type *type, SourceLoc loc, Scope *parameters = nullptr);
+  Type *resolveTag(Type *type, SourceLoc loc, bool standalone);
+  bool checkRecordBody(RecordDecl &record);
   bool validateType(Type *type, SourceLoc loc);
   bool compatible(Type *a, Type *b, bool ignoreQuals = false) const;
   bool pointerConvertible(Type *to, Type *from) const;

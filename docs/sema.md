@@ -25,9 +25,33 @@ fields or completeness into `Type`. Redeclarations and qualified type views reac
 one definition; completing it updates existing views, including recursive pointer
 types. The definition references ASTContext-owned `FieldDecl` nodes with source
 locations and stable declaration-order indices. `MemberExpr::field` retains the
-resolved field identity. Field indices are independent of target byte offsets;
-record layout remains a separate future service. Source record definitions are
-still rejected by the parser, and tag lookup still needs scope-aware handling.
+resolved field identity. Field indices are independent of target byte offsets.
+
+The parser stores the fields of a struct or union in source order. Sema binds
+the tag before checking those fields and completes the definition only after
+the checks succeed. A pointer to the enclosing record is valid. A field that
+contains the enclosing record by value is incomplete at that point. Duplicate
+members and repeated definitions produce notes pointing to the earlier source.
+
+Tag lookup follows the enclosing scopes. A standalone forward declaration or
+definition can hide an outer tag. An existing typedef keeps its original record
+identity. Tags introduced in a parameter list expire with the prototype or stay
+visible in the body of a function definition. Member access propagates qualifiers
+through nested records and arrays. A record containing a const subobject cannot
+be assigned as a whole.
+
+Use the [record fixtures](../Tests/AST/fixtures/records/) to inspect these checks.
+
+```sh
+build/cc1 --dump-ast Tests/AST/fixtures/records/definition.c
+build/cc1 --dump-sema Tests/AST/fixtures/records/nested.c
+build/cc1 -fsyntax-only Tests/AST/fixtures/records/scopes.c
+ctest --test-dir build -R '^ast_records$' --output-on-failure
+```
+
+These are frontend checks. Record layout, native field addressing and record
+initializers remain unfinished. Bit-fields, flexible array members and unnamed
+members are diagnosed. A named field can have an anonymous record type.
 
 Function signatures adjust array and function parameters to pointer types.
 `f(void)` has a prototype with no parameters; `f()` has an unspecified parameter
@@ -187,13 +211,11 @@ See also [C memory support](memory.md).
 Automatic local declarations and scalar initializers are parsed and checked,
 including declaration visibility, nested scopes, typedef shadowing and initializer
 conversions. File-scope initializer expressions are parsed and type-checked as
-described above; their constant-expression rules remain in progress. Multiple
-declarators, explicit cast syntax, additional control-flow syntax (`do`, `switch`,
-`goto`) and record/enum definitions remain unsupported by the parser. Full
+described above. Their constant-expression rules remain in progress. Multiple
+declarators outside field lists, explicit cast syntax, additional control-flow
+syntax (`do`, `switch`, `goto`) and enum definitions remain unsupported. Full
 constant-expression checking and evaluation remain future semantic work.
-Sema rejects unsupported statements rather
-than silently sending them to a backend. Member access is diagnosed on incomplete
-records; useful member access awaits record definitions and layout support.
+Sema rejects unsupported statements and member access on incomplete records.
 
 Only literal array bounds are supported; VLAs and computed bounds are diagnosed.
 Null-pointer constants currently cover integer literal zero and its unary `+`/`-`

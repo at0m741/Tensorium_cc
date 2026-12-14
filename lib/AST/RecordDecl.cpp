@@ -16,7 +16,8 @@ RecordDecl *RecordDecl::getDefinition() const {
 
 const std::vector<FieldDecl *> &RecordDecl::getFields() const {
   auto *body = getDefinition();
-  return body ? body->fields : getCanonicalRecord()->fields;
+  static const std::vector<FieldDecl *> empty;
+  return body ? body->fields : empty;
 }
 
 FieldDecl *RecordDecl::findField(const std::string &name) const {
@@ -31,7 +32,7 @@ bool RecordDecl::redeclare(RecordDecl &previous) {
   auto *canonical = previous.getCanonicalRecord();
   if (getCanonicalRecord() == canonical)
     return true;
-  if (getCanonicalRecord() != this || definition || !fields.empty() ||
+  if (getCanonicalRecord() != this || definition ||
       name.empty() || name != canonical->name ||
       bool(dynamic_cast<StructDecl *>(this)) !=
           bool(dynamic_cast<StructDecl *>(canonical)))
@@ -40,8 +41,8 @@ bool RecordDecl::redeclare(RecordDecl &previous) {
   return true;
 }
 
-bool RecordDecl::completeDefinition(std::vector<FieldDecl *> members) {
-  if (getDefinition())
+bool RecordDecl::setParsedFields(std::vector<FieldDecl *> members) {
+  if (members.empty() || hasBody() || getDefinition())
     return false;
   // Ownership and indices must be assigned atomically, even for an invalid
   // list.
@@ -55,6 +56,12 @@ bool RecordDecl::completeDefinition(std::vector<FieldDecl *> members) {
     members[i]->canonicalDecl = members[i];
   }
   fields = std::move(members);
+  return true;
+}
+
+bool RecordDecl::completeDefinition() {
+  if (!hasBody() || getDefinition())
+    return false;
   getCanonicalRecord()->definition = this;
   return true;
 }

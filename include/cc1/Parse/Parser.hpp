@@ -54,7 +54,8 @@ private:
   Type *parseSuffix(Type *base);
   void replacePlaceholder(Type *node, Type *placeholder, Type *replacement);
   Type *parseTypeSpec();
-  Type *parseDeclarator(Type *base, std::string &nameOut);
+  Type *parseDeclarator(Type *base, std::string &nameOut,
+                        SourceLoc *nameLoc = nullptr);
   Type *parsePointer(Type *base);
   Type *parseFuncType(Type *retType);
   Type *parseArrayType(Type *elemType);

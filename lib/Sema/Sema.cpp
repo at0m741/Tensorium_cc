@@ -10,17 +10,19 @@ bool Sema::analyze(TranslationUnit &unit) {
     return false;
   symbols.clear();
   symbols.push();
-  tags.clear();
+  resolvedRecords.clear();
+  definingRecords.clear();
   definitions.clear();
   globalObjectDefinitions.clear();
   arrayDeclarations.clear();
 
   for (auto *d : unit.decls) {
-    if (!declare(d, true))
+    Scope parameters;
+    if (!declare(d, true, &parameters))
       continue;
     if (auto *fn = dynamic_cast<FuncDecl *>(d)) {
       if (fn->body)
-        analyzeFunction(fn);
+        analyzeFunction(fn, std::move(parameters));
     } else if (auto *v = dynamic_cast<VarDecl *>(d)) {
       initialize(v);
     }
@@ -35,10 +37,10 @@ bool Sema::analyze(TranslationUnit &unit) {
   return !diag.hasErrors();
 }
 
-void Sema::analyzeFunction(FuncDecl *fn) {
+void Sema::analyzeFunction(FuncDecl *fn, Scope parameters) {
   currentFunction = fn;
   loopDepth = 0;
-  symbols.push();
+  symbols.push(std::move(parameters));
   if (fn->params.size() != fn->type->params.size())
     fail(fn->loc, "parameter names required in function definition");
   if (!fn->type->retType->isVoid() && !fn->type->retType->isComplete())

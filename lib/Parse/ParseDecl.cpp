@@ -4,8 +4,26 @@
 Decl *Parser::parseDecl(bool global) {
   SourceLoc loc = _cur.loc;
 
+  // A typedef at the start of a statement normally introduces a declaration.
+  // A member operator instead indicates an attempt to use the type as a value.
+  if (check(TokenKind::IDENT) && _typedefs.count(_cur.text) &&
+      (_peek.is(TokenKind::DOT) || _peek.is(TokenKind::ARROW))) {
+    _diag.error(loc,
+                "cannot access a member of typedef name '" + _cur.text + "'",
+                _cur.text.size());
+    _diag.note(_peek.loc,
+               _peek.is(TokenKind::DOT)
+                   ? "use '.' on a struct or union object"
+                   : "use '->' on a pointer to a struct or union",
+               _peek.text.size());
+    return nullptr;
+  }
+
   StorageClass sc = parseStorageClass();
   Qualifiers quals = parseQualifiers();
+  const bool tagSpecifier = check(TokenKind::KW_STRUCT) ||
+                            check(TokenKind::KW_UNION) ||
+                            check(TokenKind::KW_ENUM);
   Type *base = parseTypeSpec();
 
   if (!base) {
@@ -18,6 +36,10 @@ Decl *Parser::parseDecl(bool global) {
   quals.isVolatile =
       quals.isVolatile || trailing.isVolatile || base->quals.isVolatile;
   base = types.qualified(base, quals);
+  RecordDecl *body =
+      tagSpecifier && base->recordDecl && base->recordDecl->hasBody()
+          ? base->recordDecl
+          : nullptr;
 
   if (sc == StorageClass::TYPEDEF) {
     std::string name;
@@ -35,6 +57,7 @@ Decl *Parser::parseDecl(bool global) {
     td->name = name;
     td->type = full;
     td->underlying = full;
+    td->inlineRecord = body;
     _typedefs[name] = full;
     return td;
   }
@@ -45,13 +68,15 @@ Decl *Parser::parseDecl(bool global) {
 
   if (name.empty()) {
     expect(TokenKind::SEMICOLON, "expected ';'");
-    if (_diag.hasErrors() || full != base || base->tagName().empty())
+    if (_diag.hasErrors())
       return nullptr;
+    if (!tagSpecifier || full != base || base->tagName().empty()) {
+      error(loc, "expected a declarator or named tag");
+      return nullptr;
+    }
 
     Decl *decl = nullptr;
-    if (base->kind == Type::STRUCT)
-      decl = base->recordDecl;
-    else if (base->kind == Type::UNION)
+    if (base->isStruct() || base->isUnion())
       decl = base->recordDecl;
     else if (base->kind == Type::ENUM)
       decl = ast.create<EnumDecl>();
@@ -71,6 +96,7 @@ Decl *Parser::parseDecl(bool global) {
     }
     auto *fn = parseFuncDecl(full, name, loc);
     fn->sc = sc;
+    fn->inlineRecord = body;
     return fn;
   }
 
@@ -79,6 +105,7 @@ Decl *Parser::parseDecl(bool global) {
     _typedefs.erase(name);
   VarDecl *first = parseVarDecl(full, name, loc, global);
   first->sc = sc;
+  first->inlineRecord = body;
 
   expect(TokenKind::SEMICOLON, "expected ';' after declaration");
   return first;
@@ -259,7 +286,8 @@ void Parser::replacePlaceholder(Type *node, Type *placeholder,
   replacePlaceholder(node->retType, placeholder, replacement);
 }
 
-Type *Parser::parseDeclarator(Type *base, std::string &nameOut) {
+Type *Parser::parseDeclarator(Type *base, std::string &nameOut,
+                              SourceLoc *nameLoc) {
   base = parsePointer(base);
 
   if (check(TokenKind::L_PAREN) && !isTypeName(_peek) &&
@@ -271,7 +299,7 @@ Type *Parser::parseDeclarator(Type *base, std::string &nameOut) {
     std::string innerName;
 
     Type *placeholder = types.make(Type::INT);
-    inner = parseDeclarator(placeholder, innerName);
+    inner = parseDeclarator(placeholder, innerName, nameLoc);
     if (!inner)
       return nullptr;
     nameOut = innerName;
@@ -288,6 +316,8 @@ Type *Parser::parseDeclarator(Type *base, std::string &nameOut) {
 
   if (check(TokenKind::IDENT)) {
     nameOut = _cur.text;
+    if (nameLoc)
+      *nameLoc = _cur.loc;
     advance();
   }
 
@@ -343,6 +373,8 @@ Type *Parser::parseFuncType(Type *retType) {
         }
         SourceLoc paramLoc = _cur.loc;
         Qualifiers pq = parseQualifiers();
+        const bool recordSpecifier =
+            check(TokenKind::KW_STRUCT) || check(TokenKind::KW_UNION);
         Type *ptype = parseTypeSpec();
         if (!ptype) {
           error(_cur.loc, "expected parameter type");
@@ -353,6 +385,9 @@ Type *Parser::parseFuncType(Type *retType) {
         pq.isVolatile =
             pq.isVolatile || trailing.isVolatile || ptype->quals.isVolatile;
         ptype = types.qualified(ptype, pq);
+        auto *body = recordSpecifier && ptype->recordDecl->hasBody()
+                         ? ptype->recordDecl
+                         : nullptr;
         std::string pname;
         ptype = parseDeclarator(ptype, pname);
         if (!ptype)
@@ -362,6 +397,7 @@ Type *Parser::parseFuncType(Type *retType) {
         param->loc = paramLoc;
         param->name = pname;
         param->type = ptype;
+        param->inlineRecord = body;
         paramDecls.push_back(param);
       } while (match(TokenKind::COMMA));
     }
@@ -418,38 +454,6 @@ VarDecl *Parser::parseVarDecl(Type *baseType, const std::string &name,
   }
 
   return var;
-}
-Type *Parser::parseStructOrUnion() {
-  bool isStruct = check(TokenKind::KW_STRUCT);
-  SourceLoc loc = _cur.loc;
-  advance();
-
-  RecordDecl *declaration = isStruct
-      ? static_cast<RecordDecl *>(ast.create<StructDecl>())
-      : static_cast<RecordDecl *>(ast.create<UnionDecl>());
-  declaration->loc = loc;
-  Type *t = types.recordType(declaration);
-
-  if (check(TokenKind::IDENT)) {
-    declaration->name = _cur.text;
-    advance();
-  }
-
-  if (match(TokenKind::L_BRACE)) {
-    error(_cur.loc, "struct/union definitions are not implemented yet");
-    int depth = 1;
-    while (depth > 0 && !_cur.isEof()) {
-      if (match(TokenKind::L_BRACE)) {
-        ++depth;
-      } else if (match(TokenKind::R_BRACE)) {
-        --depth;
-      } else {
-        advance();
-      }
-    }
-  }
-
-  return t;
 }
 
 Type *Parser::parseEnum() {

@@ -176,6 +176,18 @@ bool Sema::convert(Expr *&expr, Type *to, const std::string &context) {
   else {
     fail(expr->loc, "incompatible " + context + " type: cannot convert '" +
                         from->str() + "' to '" + to->str() + "'");
+    while (from->isPointer() && to->isPointer()) {
+      from = from->pointee;
+      to = to->pointee;
+    }
+    auto *source = from->getRecordDecl();
+    auto *destination = to->getRecordDecl();
+    if (source && destination && source != destination &&
+        source->name == destination->name) {
+      diag.note(source->loc, "source record declared here");
+      diag.note(destination->loc,
+                "destination is a distinct record declared here");
+    }
     return false;
   }
   return true;

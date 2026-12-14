@@ -90,6 +90,7 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
 
   } else if (auto *fn = dynamic_cast<const FuncDecl *>(node)) {
     out << "FuncDecl " << fn->name << '\n';
+    child(fn->inlineRecord);
     for (auto *param : fn->params)
       child(param);
     child(fn->body);
@@ -216,30 +217,29 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
 
   } else if (auto *var = dynamic_cast<const VarDecl *>(node)) {
     out << "VarDecl " << var->name << '\n';
+    child(var->inlineRecord);
     child(var->init);
 
   } else if (auto *td = dynamic_cast<const TypedefDecl *>(node)) {
     out << "TypedefDecl " << td->name << '\n';
+    child(td->inlineRecord);
 
   } else if (auto *param = dynamic_cast<const ParamDecl *>(node)) {
     out << "ParamDecl " << (param->name.empty() ? "<unnamed>" : param->name)
         << '\n';
+    child(param->inlineRecord);
 
   } else if (auto *field = dynamic_cast<const FieldDecl *>(node)) {
     out << "FieldDecl " << field->name << " index=" << field->getIndex()
         << '\n';
+    child(field->inlineRecord);
 
-  } else if (auto *tag = dynamic_cast<const StructDecl *>(node)) {
-    out << "StructDecl " << tag->name << '\n';
-    if (tag->getDefinition() == tag)
-      for (auto *field : tag->getFields())
-        child(field);
-
-  } else if (auto *tag = dynamic_cast<const UnionDecl *>(node)) {
-    out << "UnionDecl " << tag->name << '\n';
-    if (tag->getDefinition() == tag)
-      for (auto *field : tag->getFields())
-        child(field);
+  } else if (auto *tag = dynamic_cast<const RecordDecl *>(node)) {
+    out << (dynamic_cast<const StructDecl *>(tag) ? "StructDecl "
+                                                  : "UnionDecl ")
+        << (tag->name.empty() ? "<anonymous>" : tag->name) << '\n';
+    for (auto *field : tag->declaredFields())
+      child(field);
 
   } else if (auto *tag = dynamic_cast<const EnumDecl *>(node)) {
     out << "EnumDecl " << tag->name << '\n';

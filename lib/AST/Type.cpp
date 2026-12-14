@@ -56,10 +56,9 @@ std::string typeName(const Type *type) {
       name += ")";
       break;
     case Type::STRUCT:
-      name = "struct " + type->tagName();
-      break;
     case Type::UNION:
-      name = "union " + type->tagName();
+      name = type->isStruct() ? "struct " : "union ";
+      name += type->tagName().empty() ? "<anonymous>" : type->tagName();
       break;
     case Type::ENUM:
       name = "enum " + type->tag;

@@ -5,8 +5,25 @@
 class SymbolTable {
 public:
   void clear() { scopes.clear(); }
-  void push() { scopes.emplace_back(); }
-  void pop() { scopes.pop_back(); }
+  void push(Scope scope = {}) { scopes.push_back(std::move(scope)); }
+  Scope pop() {
+    Scope scope = std::move(scopes.back());
+    scopes.pop_back();
+    return scope;
+  }
+  Type *lookupTag(const std::string &name, bool currentOnly) const {
+    for (auto it = scopes.rbegin(); it != scopes.rend(); ++it) {
+      auto found = it->tags.find(name);
+      if (found != it->tags.end())
+        return found->second;
+      if (currentOnly)
+        break;
+    }
+    return nullptr;
+  }
+  void bindTag(const std::string &name, Type *type) {
+    scopes.back().tags.emplace(name, type);
+  }
   Decl *lookup(const std::string &name) const {
     for (auto it = scopes.rbegin(); it != scopes.rend(); ++it) {
       auto found = it->ordinary.find(name);
