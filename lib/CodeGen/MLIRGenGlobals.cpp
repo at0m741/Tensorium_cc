@@ -12,6 +12,9 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
     if (!var)
       continue;
     const Decl *key = var->canonicalDecl ? var->canonicalDecl : var;
+    if (var->loc.systemHeader && var->sc == StorageClass::EXTERN &&
+        !var->init && !key->referenced)
+      continue;
     auto previous = globals.find(key);
     if (previous == globals.end()) {
       globals[key] = var;

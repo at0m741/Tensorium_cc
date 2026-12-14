@@ -8,6 +8,34 @@ using cc1::sema_detail::assignment;
 using cc1::sema_detail::compoundOperation;
 
 namespace {
+// The SDK implements offsetof as (size_t)&((T *)0)->field. Fold the
+// address from the target layout, without evaluating a null dereference.
+std::optional<std::uint64_t> memberOffset(const Expr *address,
+                                          const TargetInfo &target) {
+  auto *unary = dynamic_cast<const UnaryExpr *>(address);
+  if (!unary || unary->op != UnaryOp::ADDR)
+    return std::nullopt;
+  const Expr *object = unary->operand;
+  std::uint64_t offset = 0;
+  while (auto *member = dynamic_cast<const MemberExpr *>(object)) {
+    object = member->base;
+    const Type *record = object->type;
+    if (member->arrow) {
+      auto *base = dynamic_cast<const ImplicitCastExpr *>(object);
+      if (!base || base->kind != ImplicitCastKind::NullToPointer)
+        return std::nullopt;
+      record = record->pointee;
+    }
+    auto layout = getTypeLayout(*record, target);
+    if (!layout)
+      return std::nullopt;
+    offset += layout->fieldOffsets[member->field->getIndex()];
+    if (member->arrow)
+      return offset;
+  }
+  return std::nullopt;
+}
+
 bool containsConstObject(const Type &type) {
   if (type.quals.isConst)
     return true;
@@ -237,6 +265,10 @@ Type *Sema::analyzeExpr(Expr *&expr) {
     }
     if (!id->decl)
       return fail(id->loc, "use of undeclared identifier '" + id->name + "'");
+    if (!unevaluatedDepth) {
+      Decl *decl = id->decl->canonicalDecl ? id->decl->canonicalDecl : id->decl;
+      decl->referenced = true;
+    }
     result = id->decl->type;
     expr->isLval = !result->isFunction();
   } else if (auto *u = dynamic_cast<UnaryExpr *>(expr))
@@ -345,6 +377,27 @@ Type *Sema::analyzeExpr(Expr *&expr) {
          (c->toType->isFloating() && operand->isPointer())))
       return fail(c->loc, "invalid cast operands");
     result = unqualified(c->toType);
+    // Normalize explicit conversions to the same typed operations as
+    // assignments, including the SDK's ((void *)0) null pointer constant.
+    if (result->isPointer() && nullConstant(c->operand)) {
+      expr = c->operand;
+      cast(expr, result, ImplicitCastKind::NullToPointer);
+    } else if (result->isIntegral() && operand->isIntegral()) {
+      expr = c->operand;
+      cast(expr, result, ImplicitCastKind::Arithmetic);
+    } else if (operand->isPointer() && result->kind == sizeType()->kind) {
+      if (auto offset = memberOffset(c->operand, target)) {
+        auto *literal = ast.create<IntLitExpr>();
+        literal->loc = c->loc;
+        literal->val = *offset;
+        literal->spelling = std::to_string(*offset);
+        expr = literal;
+      }
+    } else if (result->isPointer() && operand->isPointer() &&
+               pointerConvertible(result, operand)) {
+      expr = c->operand;
+      cast(expr, result, ImplicitCastKind::Pointer);
+    }
   } else
     return fail(expr->loc, "unsupported expression in semantic analysis");
   expr->type = result;

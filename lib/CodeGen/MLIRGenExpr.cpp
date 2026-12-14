@@ -32,7 +32,8 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
                builder.getIntegerAttr(type, bytes->bits))
         .getResult();
   }
-  if (dynamic_cast<const IndexExpr *>(&expr)) {
+  if (dynamic_cast<const IndexExpr *>(&expr) ||
+      dynamic_cast<const MemberExpr *>(&expr)) {
     Address address = emitLValue(expr);
     return address ? emitLoad(address) : mlir::Value{};
   }

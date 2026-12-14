@@ -57,7 +57,8 @@ bool Parser::isTypeName(const Token &token) const {
   case TokenKind::KW_TYPEDEF:
     return true;
   case TokenKind::IDENT:
-    return _typedefs.count(token.text) > 0;
+    return (opts.allowBool && token.text == "_Bool") ||
+           _typedefs.count(token.text) > 0;
   default:
     return false;
   }

@@ -46,6 +46,7 @@ private:
   void syncToNextDecl();
 
   Decl *parseDecl(bool global = true);
+  bool parseSystemAttributes(const std::string &name = {});
   FuncDecl *parseFuncDecl(Type *retType, const std::string &name,
                           SourceLoc &loc);
   VarDecl *parseVarDecl(Type *baseType, const std::string &name, SourceLoc &loc,
@@ -60,7 +61,8 @@ private:
   Type *parseFuncType(Type *retType);
   Type *parseArrayType(Type *elemType);
   StorageClass parseStorageClass();
-  Qualifiers parseQualifiers();
+  Qualifiers parseQualifiers(bool pointer = false);
+  Type *parseTypeName();
   Type *parseStructOrUnion();
   Type *parseEnum();
 
@@ -76,7 +78,6 @@ private:
   Expr *parseUnary();
   Expr *parsePrimary();
   Expr *parsePostfix(Expr *base);
-  Expr *parseCast();
 
   int infixPrec(TokenKind k) const;
   bool isRightAssoc(TokenKind k) const;

@@ -26,6 +26,24 @@ Address MLIRGen::createObjectStorage(mlir::func::FuncOp function,
 Address MLIRGen::emitLValue(const Expr &expr) {
   if (auto *literal = dynamic_cast<const StringLitExpr *>(&expr))
     return emitStringLiteral(*literal);
+  if (auto *member = dynamic_cast<const MemberExpr *>(&expr)) {
+    if (!member->field || !member->isLval) {
+      diag.error(expr.loc, "MLIR member access requires an addressable record");
+      return {};
+    }
+    auto base = member->arrow ? emitExpr(*member->base)
+                              : emitLValue(*member->base).base;
+    if (!base)
+      return {};
+    auto field = lowerType(*expr.type, expr.loc);
+    if (!field)
+      return {};
+    auto pointer = tensorium::PtrType::get(builder.getContext(), field);
+    auto address = createOp<tensorium::FieldAddrOp>(
+        builder, builder.getUnknownLoc(), pointer, base,
+        builder.getI32IntegerAttr(member->field->getIndex()));
+    return {address.getResult(), field, expr.type};
+  }
   if (auto *index = dynamic_cast<const IndexExpr *>(&expr)) {
     const Expr *pointer = index->base;
     const Expr *offset = index->index;

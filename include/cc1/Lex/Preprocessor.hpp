@@ -2,6 +2,7 @@
 #include "cc1/Basic/LangOptions.hpp"
 #include "cc1/Basic/SourceManager.hpp"
 #include "cc1/Lex/TokenSource.hpp"
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -35,7 +36,9 @@ public:
   Preprocessor(SourceManager &sources, const SourceFile &mainFile,
                DiagnosticEngine &diagnostics,
                const LangOptions &options = LangOptions::forc99(),
-               std::vector<std::string> includeDirs = {});
+               std::vector<std::string> includeDirs = {},
+               const std::vector<std::string> &systemDirs = {},
+               std::string predefines = {});
   bool run();
   Token next() override;
   std::string text();
@@ -46,6 +49,13 @@ private:
   DiagnosticEngine &_diag;
   LangOptions _options;
   std::vector<std::string> _includeDirs;
+  size_t _systemBegin;
+  std::string _predefines;
+  struct Header {
+    std::string path;
+    size_t nextDir;
+    bool system;
+  };
   struct Macro {
     bool functionLike = false;
     bool variadic = false;
@@ -63,7 +73,8 @@ private:
   size_t _expansions = 0;
   bool _ran = false;
 
-  bool process(const SourceFile &file, unsigned depth, SourceLoc includeLoc);
+  bool process(const SourceFile &file, unsigned depth, SourceLoc includeLoc,
+               size_t nextDir = 0, bool system = false);
   bool expand(const std::vector<PPToken> &input, std::vector<PPToken> &output,
               unsigned depth = 0);
   bool define(const std::vector<PPToken> &arguments, SourceLoc loc);
@@ -71,7 +82,8 @@ private:
   bool isDefined(const std::string &name) const;
   PPToken predefined(const PPToken &token) const;
   bool condition(const std::vector<PPToken> &input, SourceLoc loc,
-                 bool &result);
-  bool include(const SourceFile &file, std::vector<PPToken> arguments,
-               SourceLoc loc, unsigned depth);
+                 bool &result, const SourceFile &file, size_t nextDir);
+  std::optional<Header> findHeader(const SourceFile &file,
+                                   std::vector<PPToken> arguments, SourceLoc loc,
+                                   size_t nextDir, bool next, bool probe);
 };

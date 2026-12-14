@@ -1,7 +1,6 @@
 #include "SemaInternal.hpp"
 #include "cc1/Sema/Sema.hpp"
 #include <cctype>
-#include <limits>
 
 using cc1::sema_detail::rank;
 
@@ -69,11 +68,8 @@ Type *Sema::integerLiteralType(const IntLitExpr *e) {
     int bytes = rank(t) == 3   ? target.sizeofInt
                 : rank(t) == 4 ? target.sizeofLong
                                : target.sizeofLonglong;
-    const auto maximum =
-        bytes >= 8 ? static_cast<unsigned long long>(
-                         std::numeric_limits<long long>::max())
-                   : (1ULL << (bytes * 8 - (t->isUnsigned() ? 0 : 1))) - 1;
-    if (e->val >= 0 && static_cast<unsigned long long>(e->val) <= maximum)
+    const int bits = bytes * 8 - (t->isUnsigned() ? 0 : 1);
+    if (bits >= 64 || e->val <= (1ULL << bits) - 1)
       return t;
   }
   return fail(e->loc, "integer literal is out of range for target");
@@ -126,8 +122,11 @@ Type *Sema::value(Expr *&expr) {
 }
 
 bool Sema::nullConstant(const Expr *e) const {
-  if (auto *c = dynamic_cast<const ImplicitCastExpr *>(e))
+  if (auto *c = dynamic_cast<const ImplicitCastExpr *>(e)) {
+    if (c->kind == ImplicitCastKind::NullToPointer)
+      return c->type->pointee->isVoid();
     return c->type->isIntegral() && nullConstant(c->operand);
+  }
   if (auto *lit = dynamic_cast<const IntLitExpr *>(e))
     return lit->val == 0;
   if (auto *u = dynamic_cast<const UnaryExpr *>(e))

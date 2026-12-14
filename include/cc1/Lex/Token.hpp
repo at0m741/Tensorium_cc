@@ -133,7 +133,7 @@ struct Token {
   SourceLoc loc;
 
   union {
-    long long int_val;
+    unsigned long long int_val;
     double float_val;
     char char_val;
   };

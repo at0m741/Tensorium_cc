@@ -14,6 +14,24 @@ function(run_case expected_status)
   set(DIAGNOSTIC "${DIAGNOSTIC}" PARENT_SCOPE)
 endfunction()
 
+set(HEADERS "${TEST_DIR}/../Frontend/SystemHeaders")
+run_case(0 -E -nostdinc -isystem "${HEADERS}/system" -I "${HEADERS}/user"
+         "${HEADERS}/search.c")
+if(NOT "${OUTPUT}" MATCHES "return 20 [+] 22 - 42" OR
+   NOT "${DIAGNOSTIC}" MATCHES "warning: #warning user warning" OR
+   "${DIAGNOSTIC}" MATCHES "system warning")
+  message(FATAL_ERROR "Incorrect system search or warnings\n${OUTPUT}\n${DIAGNOSTIC}")
+endif()
+run_case(0 -fsyntax-only -isysroot "${HEADERS}/sdk" "${HEADERS}/sysroot.c")
+run_case(1 -E -nostdinc -isysroot "${HEADERS}/sdk" "${HEADERS}/sysroot.c")
+if(NOT "${DIAGNOSTIC}" MATCHES "include file 'custom.h' not found")
+  message(FATAL_ERROR "Unexpected -nostdinc result\n${DIAGNOSTIC}")
+endif()
+run_case(1 -fsyntax-only -isystem "${HEADERS}/system" "${HEADERS}/unsafe.c")
+if(NOT "${DIAGNOSTIC}" MATCHES "unsupported system attribute 'aligned'")
+  message(FATAL_ERROR "Expected an unsupported attribute error\n${DIAGNOSTIC}")
+endif()
+
 run_case(0 "${TEST_DIR}/program.c")
 if(NOT "${OUTPUT}" STREQUAL "" OR NOT "${DIAGNOSTIC}" STREQUAL "")
   message(FATAL_ERROR "Default parsing emitted output: ${OUTPUT}\n${DIAGNOSTIC}")

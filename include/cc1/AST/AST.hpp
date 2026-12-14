@@ -24,7 +24,7 @@ struct Expr : Node {
 };
 
 struct IntLitExpr : Expr {
-  long long val;
+  unsigned long long val;
   std::string spelling;
 };
 struct FloatLitExpr : Expr {
@@ -233,6 +233,7 @@ struct Decl : Node {
   std::string name;
   Type *type = nullptr;
   Decl *canonicalDecl = nullptr;
+  bool referenced = false;
   // A body written in this declaration, e.g. typedef struct { ... } T.
   RecordDecl *inlineRecord = nullptr;
 };

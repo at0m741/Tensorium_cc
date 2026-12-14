@@ -1,4 +1,5 @@
 #include "cc1/Driver/Driver.hpp"
+#include "cc1/Basic/TargetInfo.hpp"
 #include "cc1/Driver/DriverConfig.hpp"
 #include "cc1/Driver/DriverOptions.hpp"
 #include "cc1/Driver/Toolchain.hpp"
@@ -135,6 +136,20 @@ bool checkOutput(const std::string &output, const DriverOptions &options) {
   return true;
 }
 
+std::vector<std::string> targetArguments(const DriverOptions &options) {
+  std::vector<std::string> args;
+  auto root = options.sysroot;
+#if defined(__APPLE__) && defined(__aarch64__)
+  auto target = TargetInfo::aarch64();
+  args = {"-target", target.triple};
+  if (root.empty())
+    root = target.defaultSysroot();
+#endif
+  if (!root.empty())
+    args.insert(args.end(), {"-isysroot", root});
+  return args;
+}
+
 int compile(const Input &input, size_t index, const std::string &output,
             const DriverOptions &options, const Toolchain &tools,
             const Workspace &workspace, bool assembly) {
@@ -149,6 +164,12 @@ int compile(const Input &input, size_t index, const std::string &output,
                          : "-Wno-implicit-int-conversion");
   for (const auto &directory : options.includeDirs)
     frontend.push_back("-I" + directory);
+  for (const auto &directory : options.systemIncludeDirs)
+    frontend.insert(frontend.end(), {"-isystem", directory});
+  if (!options.sysroot.empty())
+    frontend.insert(frontend.end(), {"-isysroot", options.sysroot});
+  if (options.noStdInc)
+    frontend.push_back("-nostdinc");
   frontend.push_back("--");
   frontend.push_back(input.path);
   if (int status = execute(tools.cc1, frontend, options.verbose, raw))
@@ -161,10 +182,10 @@ int compile(const Input &input, size_t index, const std::string &output,
           execute(tools.translator, {"--mlir-to-llvmir", lowered, "-o", ir},
                   options.verbose))
     return status;
-  return execute(tools.clang,
-                 {options.optimization, assembly ? "-S" : "-c", "-x", "ir", ir,
-                  "-o", output},
-                 options.verbose);
+  auto backend = targetArguments(options);
+  backend.insert(backend.end(), {options.optimization, assembly ? "-S" : "-c",
+                                 "-x", "ir", ir, "-o", output});
+  return execute(tools.clang, backend, options.verbose);
 }
 } // namespace
 
@@ -224,7 +245,7 @@ int runDriver(int argc, char **argv) {
   Workspace workspace;
   if (!workspace.create())
     return 1;
-  std::vector<std::string> linkArguments;
+  auto linkArguments = targetArguments(options);
   for (size_t i = 0; i < options.inputs.size(); ++i) {
     const auto &input = options.inputs[i];
     if (input.kind != InputKind::Source) {

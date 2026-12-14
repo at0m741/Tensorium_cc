@@ -21,4 +21,5 @@ struct TargetInfo {
   static TargetInfo i386();
   static TargetInfo x86_64();
   static TargetInfo aarch64();
+  std::string defaultSysroot() const;
 };

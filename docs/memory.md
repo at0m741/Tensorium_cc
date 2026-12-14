@@ -8,6 +8,8 @@ memory uses the `tensorium_to_llvm` library and the
 ## Supported subset
 
 - Automatic integer/floating-point object storage and fixed-size array storage.
+- Fixed-size structures and unions, nested records, arrays of records, member
+  addresses, ordinary loads and stores, and pointer-based calls.
 - Local pointers, pointers to pointers, address-taking and reassignment of
   pointer parameters, and pointer results from functions.
 - Array decay, indexing (including `i[p]`), arrays of pointers, multidimensional
@@ -33,11 +35,10 @@ complete-object copy at each execution of their declaration, with zero padding
 when needed. An exact character fit may omit the final zero. Integer array brace initializers evaluate explicit elements at the declaration
 and use typed `tensorium.zero_fill` operations for omitted elements. LLVM lowers
 the latter to memset with a byte count derived from the target layout. General
-aggregate initializers and variable-length arrays are not implemented. Struct
-and union definitions support [frontend checks](sema.md) and target layout.
-Native code generation still lacks record storage and field access,
+aggregate initializers and variable-length arrays are not implemented.
+Native code generation still lacks by-value record arguments and results,
 static local storage, function pointers, general explicit pointer casts,
-volatile or atomic accesses, or protected pointers. File-scope object support is
+volatile or atomic accesses and protected pointers. File-scope object support is
 described in [global objects](globals.md).
 This milestone does not claim complete C memory support.
 
@@ -99,7 +100,7 @@ remains unfinished.
 ## IR and representation
 
 `!tensorium.array<N, T>` describes a contiguous memory object, not an SSA tensor.
-Arrays may contain scalar objects, typed pointers or other arrays. `N` must be
+Arrays may contain scalar objects, typed pointers, records or other arrays. `N` must be
 positive. A pointer to an array is distinct from a pointer to its first element.
 `tensorium.array_decay` verifies that relationship and derives the latter.
 
@@ -132,6 +133,47 @@ Allocation, load and store use ABI alignment supplied by LLVM for the converted
 object type. Each allocation execution creates an object whose storage lasts
 until the enclosing automatic allocation scope ends.
 
+## Structures and unions
+
+CC1 maps each canonical record declaration to a module-local identity.
+`!tensorium.record<@Node>` can refer to itself through a pointer. A separate
+`tensorium.record_def` symbol stores the field types in declaration order
+along with byte offsets, size, alignment and the optional `is_union` marker.
+Scoped tags with the same spelling receive different symbols.
+
+```mlir
+module attributes {llvm.data_layout = "e-p:64:64-i64:64"} {
+  tensorium.record_def @Node [i32, !tensorium.ptr<!tensorium.record<@Node>>]
+    {alignment = 8 : i64, size = 16 : i64, offsets = array<i64: 0, 8>}
+  func.func @value(%p: !tensorium.ptr<!tensorium.record<@Node>>) -> i32 {
+    %a = tensorium.field_addr %p[0] : <!tensorium.record<@Node>> -> <i32>
+    %v = tensorium.load %a : <i32>
+    return %v : i32
+  }
+}
+```
+
+The generator takes the address of the base object for `.` and evaluates
+the pointer for `->`. The pure `tensorium.field_addr` operation selects a
+field by index. The verifier checks the definition, index and result pointee.
+Reads, writes, address-taking and array decay reuse the existing memory ops.
+
+LLVM lowering resolves nested records and checks the physical layout against
+`llvm.data_layout` before rewriting any operations. Structure members use a
+typed GEP. Union members share the base address. A zero-length array of the
+most strictly aligned member sets the alignment of the union's byte storage.
+Pointers can cross the native call boundary. Passing or returning a record by
+value still needs target-specific ABI classification.
+
+Try the [linked node example](../Tests/CodeGen/Memory/valid/record_heap.c)
+or the [character buffer example](../Tests/AST/fixtures/records/name_buffer.c).
+
+```sh
+build/cc1 --emit-mlir Tests/CodeGen/Memory/valid/record_heap.c
+build/cc1 Tests/AST/fixtures/records/name_buffer.c -o build/name_buffer
+build/name_buffer
+```
+
 ## Target contract
 
 CC1 records its target in module attributes `llvm.data_layout` and
@@ -163,7 +205,7 @@ preset uses:
 ```mlir
 module attributes {
   llvm.data_layout = "e-m:o-i64:64-i128:128-n32:64-S128",
-  llvm.target_triple = "aarch64-apple-macosx13.0.0"
+  llvm.target_triple = "arm64-apple-macosx13.0.0"
 } {
 }
 ```

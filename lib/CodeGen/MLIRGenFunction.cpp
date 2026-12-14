@@ -168,6 +168,10 @@ mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
   }
   llvm::SmallVector<mlir::Type> params, results;
   for (const Type *param : function.type->params) {
+    if (param->getRecordDecl()) {
+      diag.error(function.loc, "passing records by value requires ABI lowering");
+      return mlir::failure();
+    }
     if (param->quals.isVolatile) {
       diag.error(
           function.loc,

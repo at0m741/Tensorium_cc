@@ -54,8 +54,39 @@ Expr *Parser::parseExpr(int minPrec) {
   return lhs;
 }
 
+Type *Parser::parseTypeName() {
+  Qualifiers q = parseQualifiers();
+  Type *ty = parseTypeSpec();
+  if (!ty) {
+    error(_cur.loc, "expected type name");
+    return nullptr;
+  }
+  Qualifiers trailing = parseQualifiers();
+  q.isConst = q.isConst || trailing.isConst || ty->quals.isConst;
+  q.isVolatile = q.isVolatile || trailing.isVolatile || ty->quals.isVolatile;
+  std::string name;
+  SourceLoc loc;
+  ty = parseDeclarator(types.qualified(ty, q), name, &loc);
+  if (!name.empty()) {
+    error(loc, "unexpected identifier in type name");
+    return nullptr;
+  }
+  return ty;
+}
+
 Expr *Parser::parseUnary() {
   Token tok = _cur;
+  if (check(TokenKind::L_PAREN) && isTypeName(_peek)) {
+    advance();
+    auto *cast = ast.create<CastExpr>();
+    cast->loc = tok.loc;
+    cast->toType = parseTypeName();
+    if (!cast->toType)
+      return nullptr;
+    expect(TokenKind::R_PAREN, "expected ')' after cast type");
+    cast->operand = parseUnary();
+    return cast->operand ? cast : nullptr;
+  }
   switch (tok.kind) {
   case TokenKind::PLUSPLUS: {
     advance();
@@ -151,23 +182,10 @@ Expr *Parser::parseUnary() {
     sz->loc = tok.loc;
     if (match(TokenKind::L_PAREN)) {
       if (isTypeName()) {
-        Qualifiers q = parseQualifiers();
-        Type *ty = parseTypeSpec();
-        if (!ty) {
-          error(_cur.loc, "expected type name after sizeof(");
-        } else {
-          Qualifiers trailing = parseQualifiers();
-          q.isConst = q.isConst || trailing.isConst || ty->quals.isConst;
-          q.isVolatile =
-              q.isVolatile || trailing.isVolatile || ty->quals.isVolatile;
-          ty = types.qualified(ty, q);
-          std::string dummy;
-          ty = parseDeclarator(ty, dummy);
-          if (!ty)
-            return nullptr;
-          sz->ofType = true;
-          sz->operandType = ty;
-        }
+        sz->ofType = true;
+        sz->operandType = parseTypeName();
+        if (!sz->operandType)
+          return nullptr;
       } else {
         sz->expr = parseExpr();
       }
@@ -310,7 +328,7 @@ Expr *Parser::parsePostfix(Expr *base) {
   return base;
 }
 
-Expr *Parser::parseCast() { return parseUnary(); }
+
 
 int Parser::infixPrec(TokenKind k) const {
   switch (k) {

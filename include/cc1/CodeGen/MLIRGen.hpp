@@ -42,6 +42,7 @@ private:
   llvm::DenseMap<const Decl *, mlir::func::FuncOp> functions;
   llvm::DenseMap<const Decl *, tensorium::ExternFuncOp> externalFunctions;
   llvm::DenseMap<const Decl *, const VarDecl *> globals;
+  llvm::DenseMap<const RecordDecl *, tensorium::RecordType> records;
   llvm::DenseMap<const StringLitExpr *, mlir::FlatSymbolRefAttr> stringLiterals;
   llvm::DenseMap<mlir::StringAttr, mlir::FlatSymbolRefAttr> arrayInitializers;
   unsigned nextStringId = 0;
@@ -69,6 +70,7 @@ private:
   mlir::Value emitUpdate(const UnaryExpr &expr);
 
   mlir::Type lowerType(const ::Type &type, SourceLoc loc);
+  mlir::Type lowerRecord(const ::Type &type, SourceLoc loc);
   mlir::Value emitIntegerConversion(mlir::Value value, const Type &from,
                                     const Type &to, SourceLoc loc);
   mlir::Value emitExpr(const Expr &expr);

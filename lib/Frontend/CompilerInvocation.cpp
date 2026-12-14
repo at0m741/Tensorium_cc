@@ -45,6 +45,18 @@ bool parseCompilerInvocation(int argc, char **argv,
       emitMlir = true;
     } else if (options && arg == "-E") {
       preprocessOnly = true;
+    } else if (options && arg == "-nostdinc") {
+      invocation.noStdInc = true;
+    } else if (options && (arg == "-isystem" || arg == "-isysroot")) {
+      if (++i == argc || !argv[i][0]) {
+        DiagnosticEngine diagnostics("cc1", "", diagnosticOutput, color);
+        diagnostics.error({}, "expected directory after " + arg);
+        return false;
+      }
+      if (arg == "-isystem")
+        invocation.systemIncludeDirs.emplace_back(argv[i]);
+      else
+        invocation.sysroot = argv[i];
     } else if (options && (arg == "-I" || arg.rfind("-I", 0) == 0)) {
       if (arg == "-I") {
         if (i + 1 == argc) {
@@ -71,8 +83,8 @@ bool parseCompilerInvocation(int argc, char **argv,
     diagnosticOutput
         << "usage: cc1 "
            "[-fsyntax-only|-E|--dump-tokens|--dump-ast|--dump-sema|--emit-mlir]"
-           " [-I "
-           "directory] "
+           " [-I directory] [-isystem directory] [-isysroot directory] "
+           "[-nostdinc] "
            "[-fcolor-diagnostics|-fno-color-diagnostics] "
            "[-W[no-]implicit-int-conversion] <file.c>\n";
     return false;

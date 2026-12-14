@@ -152,7 +152,7 @@ Token Lexer::lexNumber() {
     if (isFloat)
       tok.float_val = std::stod(numericPart, &consumed);
     else
-      tok.int_val = std::stoll(numericPart, &consumed, 0);
+      tok.int_val = std::stoull(numericPart, &consumed, 0);
     if (consumed != numericLength)
       return Error("invalid numeric literal", tmp, s.size());
   } catch (const std::invalid_argument &) {

@@ -1,6 +1,6 @@
 # C99 implementation coverage and remaining work
 
-Last reviewed: 2026-12-02.
+Last reviewed on 2026-12-14.
 
 This inventory describes the current source and the regression cases available
 in the repository. It is not a C99 conformance report or a record that every
@@ -42,17 +42,18 @@ Useful supported inputs include functions using integer calculations, `if`,
 Native fixtures cover pointer aliases, nested pointers, external pointer calls,
 SSA bindings, loop storage and a subset of global objects and static address
 initializers. Narrow string expressions now have static byte-array storage.
-Records, designated initialization and broader library/ABI support
-still block many otherwise small programs.
+Fixed-size records support native storage and member access. Eight standard
+headers have native tests on macOS arm64. Broader SDK support, aggregate
+initialization and ABI coverage still block many small programs.
 
 ## Types, literals and expressions
 
 | Feature | Frontend | MLIR generation and remaining limits |
 | --- | --- | --- |
 | Integer types and promotions | Supported subset | Integer type lowering and sign/zero extension/truncation exist. Function result types remain restricted separately. |
-| Integer literals and suffixes | Partial | Supported within the lexer's signed `long long` value range. The full unsigned literal range is not supported. |
+| Integer literals and suffixes | Partial | Integer tokens retain all 64 bits. Sema checks the suffix and target range, including the unsigned limits in `stdint.h` and `limits.h`. |
 | `float`, `double`, `long double` | Partial | Float/double object storage and type lowering exist. Floating literals, arithmetic, comparisons and conversions are not generally generated; `long double` lowering is missing. |
-| `_Bool` | Partial internal support | A BOOL type and integer-to-BOOL conversion exist internally. Source `_Bool` syntax is not implemented. |
+| `_Bool` | Supported subset | C99 `_Bool`, `stdbool.h` and integer conversions work for local values. Pointer conversions and the narrow parameter and return ABI remain incomplete. |
 | Complex types | Missing | No complete C99 complex type, expression or call support. |
 | Character and string literals | Supported narrow subset | Characters emit C `int` constants, including in global integer initializers. Strings have internal constant `char[N]` storage with exact bytes and a final zero. Simple, octal and hex byte escapes work; the preprocessor joins adjacent narrow strings. Global string-pointer initializers support symbolic addresses and constant offsets. Character arrays also accept string initializers with inferred bounds, optional omitted final zero and zero padding. Wide/multicharacter literals remain unfinished. |
 | Integer `+`, `-`, `*` | Supported | Generated with integer promotions/conversions from Sema. |
@@ -64,7 +65,7 @@ still block many otherwise small programs.
 | Unary `+`, `-`, `~`, `!` | Partial | Integer unary arithmetic and integer/pointer logical not are generated. General floating cases are missing. |
 | `&&`, `\|\|`, `?:`, comma expressions | Supported subset | Logical/conditional branches evaluate lazily with SSA block arguments; logical values normalize to C `int` 0/1. Conditional integer, object-pointer and void results are supported. Comma evaluates left then right, including discarded void expressions. Floating operands remain limited. |
 | Implicit conversions | Partial | Integral, lvalue-read, array-decay and supported pointer/null conversions exist. Floating and default-argument-promotion paths are incomplete in CodeGen. |
-| Explicit casts | Missing syntax | `CastExpr` exists in the AST, but the parser does not construct general explicit cast expressions. |
+| Explicit casts | Supported subset | Covers discarded `(void)` expressions, integer casts, null pointers and compatible object pointer conversions. General pointer and floating conversions remain incomplete. |
 | `sizeof` | Supported subset | Target-sized results for complete scalars, fixed arrays, structures and unions, including integer global initializers. Operands are unevaluated. VLAs remain unsupported. |
 | General constant expressions | Missing complete evaluator | A shared AST evaluator handles typed integer operators and lazy logical/conditional evaluation for globals, with target-width overflow, division-by-zero and shift checks. Full C99 legality checks, null-pointer constant recognition and computed bounds remain unfinished. |
 
@@ -79,8 +80,8 @@ Primary sources:
 | Feature | Frontend | MLIR generation and remaining limits |
 | --- | --- | --- |
 | Automatic declarations and scalar initializers | Supported subset | Includes nested blocks, declaration identity and shadowing. Character arrays can initialize from narrow strings, and integer arrays from brace lists, with inferred or explicit bounds. Multiple declarators such as `int a, b;` are not parsed. |
-| `typedef` and basic qualifiers | Supported subset | Typedef resolution and `const` checks exist. `volatile` memory generation is rejected; `restrict` syntax/contracts remain missing. |
-| Function prototypes, definitions and recursion | Supported subset | Direct calls and function symbol canonicalization exist. See the known prototype-binding issue below. |
+| `typedef` and basic qualifiers | Supported subset | Typedef resolution and `const` checks exist. `volatile` memory generation is rejected; pointer declarators accept `restrict` without enforcing aliasing contracts. |
+| Function prototypes, definitions and recursion | Supported subset | Direct calls and function symbol canonicalization exist. Prototype and definition binding is covered by regression tests. |
 | Function results | Supported subset | CodeGen accepts `int`/`unsigned int`, `long`/`unsigned long`, `long long`/`unsigned long long`, `void` and supported pointer results. Narrow integer result ABI attributes and floating results remain missing. |
 | Function pointer declarations and indirect calls | Parsed and checked | Function-pointer types and indirect calls are not generated. |
 | Variadic functions | External calls supported subset | Direct external calls accept promoted i32/i64 integer and object-pointer arguments, preserving a variadic LLVM signature. Fixed parameters/results use full-width integers or object pointers. Narrow fixed parameters, floating cases, variadic definitions and `va_list` access remain missing. |
@@ -89,9 +90,9 @@ Primary sources:
 | `do`/`while`, `switch`/`case`, labels and `goto` | Missing syntax | AST node placeholders do not provide a parser, Sema or CodeGen implementation. |
 | File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array/string addresses, constant pointer offsets, character-array string data and zero-initialized objects lower to LLVM. Integer array brace lists also lower to constant data. General aggregate initialization remains unfinished. |
 | Static local objects | Partial frontend | Persistent storage, initialization and CodeGen remain missing. |
-| Struct and union definitions | Frontend subset | Named and anonymous record types, scoped tags, forward declarations, recursive pointers, nested fields, fixed arrays and qualified `.` and `->` access pass [semantic analysis](sema.md). Native record generation remains unfinished. |
+| Struct and union definitions | Supported subset | Named and anonymous records, scoped tags, recursive pointers, nested fields, fixed arrays and ordinary `.` and `->` access lower through [Tensorium records](memory.md#structures-and-unions). Volatile fields remain unsupported. |
 | Enum definitions | Missing syntax | Forward tags exist. Enum bodies and enumerators remain unsupported. |
-| Record layout and aggregate ABI | Partial | [Target layout](memory.md#target-contract) covers field offsets, alignment and padding for fixed-size records. Bit-fields, flexible array members, aggregate copies and native argument/result classification remain open. |
+| Record layout and aggregate ABI | Partial | LLVM checks [target layout](memory.md#target-contract) for fixed-size records. Simple record assignments and pointer-based calls work. Bit-fields, flexible array members and by-value arguments and results remain open. |
 | Aggregate and designated initializers | Partial | One-dimensional integer arrays accept brace lists, inferred sizes, scalar conversions and zero padding. Character arrays also accept string initializers. Multidimensional, record/union, pointer/floating array lists and designated initialization remain unfinished. |
 | Compound literals | Missing | C99 expressions such as `(struct Point){1, 2}` need syntax, type checking and storage semantics. |
 
@@ -119,7 +120,7 @@ Primary sources:
 | Variable-length arrays | Missing | Runtime extents, dynamic allocation and appropriate scope restoration need implementation. |
 | Explicit lexical lifetime operations | Missing | Entry-block storage placement does not add source lifetime boundaries or protection metadata. |
 | `volatile` and `restrict` semantics | Missing complete support | Volatile memory accesses are rejected by CodeGen; restrict contracts are absent. |
-| Ordinary heap APIs | Partial native-call support | The void-pointer ABI barrier is removed; correctly declared external scalar/pointer APIs can use native linkage. SDK headers and broader allocation/library integration still need coverage. |
+| Ordinary heap APIs | Partial native-call support | The void-pointer ABI barrier is removed; correctly declared external scalar/pointer APIs can use native linkage. The macOS arm64 fixtures include `stdlib.h` and call `malloc`, `calloc` and `free`. |
 | Protected pointers and checked accesses | Planned | MemProtect, bounds/lifetime checks and the protection runtime are not implemented. |
 
 See [the memory contract](memory.md) and
@@ -129,16 +130,16 @@ See [the memory contract](memory.md) and
 
 | Area | Status | Current behavior or remaining work |
 | --- | --- | --- |
-| Preprocessing | Supported subset | Includes, `-I`, object/function/variadic macros, stringification/token pasting, conditional directives, `#error`, `#pragma once` and selected predefined macros exist. Full translation-phase/directive conformance remains unfinished. |
+| Preprocessing | Supported subset | Includes, `#include_next`, `__has_include`, `__has_include_next`, `#warning`, object/function/variadic macros, stringification/token pasting, conditional directives, `#error`, `#pragma once` and selected predefined macros exist. Full translation-phase/directive conformance remains unfinished. |
 | CLI actions | Supported subset | MLIR-enabled `cc1` defaults to native compilation/linking; `-fsyntax-only`, `-E`, dumps and `--emit-mlir` select a single-TU frontend action. Without MLIR, default checking remains. |
 | Driver output modes | Supported subset | `cc1` (also `tensoriumcc`) provides `-c`, `-S`, `-o`, multi-source native linking, object/archive inputs and `-L`/`-l`. |
-| Driver configuration | Partial | Driver include/library paths, native optimization, verbosity and tool overrides exist. CLI `-D`, `-U`, `-std`, sysroot and target selection remain missing. |
+| Driver configuration | Partial | The driver supports `-I`, `-isystem`, `-isysroot`, `-nostdinc`, library paths, native optimization, verbosity and tool overrides. CLI `-D`, `-U`, `-std` and target selection remain missing. |
 | Target information | Partial | i386, x86-64 and AArch64 presets and explicit LLVM layout handling exist. CC1 normally selects the host preset; these are not a complete cross-compilation toolchain. |
 | Tensorium-to-LLVM conversion | Supported subset | Converts supported memory, arithmetic, CFG and function operations; explicit valid `llvm.data_layout` is required. |
 | Tensorium-to-MemRef conversion | Compatibility subset | Scalar pointer/storage path with internal signatures and block arguments; general pointer-valued storage and external pointer ABIs are rejected. |
 | MOpt | Analysis/planning integration | Consumes structured `scf.for` and indexed MemRef inputs. CC1 emits CFG loops; automatic reconstruction, vectorization, tiling and unrolling are not implemented. |
 | Diagnostics and debugging | Partial | Located integer narrowing warnings explain target widths and destination ranges for returns, initializers, ordinary assignments and fixed arguments; the frontend and driver provide a disable switch. Most emitted operations use unknown locations; format checking, native debug information and comprehensive warnings/flow analysis remain missing. |
-| Standard library and SDK integration | Partial | Typed external calls are exercised with Clang helpers. Normal system-header compatibility, complete native ABI coverage and hosted-library integration remain unfinished. |
+| Standard library and SDK integration | Partial | The [macOS arm64 tests](../Tests/Frontend/SystemHeaders/) use eight standard headers, including heap, string and file APIs. See [SDK configuration and limits](driver.md#system-headers) for the ANSI profile and remaining gaps. |
 
 LLVM and platform tools can provide machine-code generation, assembly, linking
 and library implementations. Those components do not all need to be rewritten;
@@ -199,18 +200,10 @@ must be recorded separately from this source-based inventory.
 
 ## Suggested implementation priorities
 
-For the first practical multi-file C project:
-
-1. Extend global-object constant checking and aggregate initializers,
-   including canonical symbols, initialization, reads/writes and linkage cases.
-2. Extend brace lists to multidimensional/record initialization and implement designators.
-3. Extend the native driver with SDK/system include discovery and common build flags.
-4. Implement native record storage, member addressing and initialization.
-5. Extend pointer conversions, function signatures and library-call compatibility.
-
-Track completion using programs with several `.c`/`.h` files, global state,
-strings, structures, fixed-signature libc calls and supported external variadic
-calls. Extend floating, aggregate and variadic-definition ABI support separately.
+Follow the [project readiness checklist](project-readiness.md) for the
+implementation order and executable acceptance tests. The first milestone
+is a multi-file program that builds with standard headers and ordinary
+build flags, without handwritten library declarations.
 
 The remaining full-C99 work also includes exact constant/literal semantics,
 complete declarations and storage/linkage rules, `_Bool`, `inline`, `restrict`,

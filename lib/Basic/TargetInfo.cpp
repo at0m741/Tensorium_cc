@@ -1,4 +1,15 @@
 #include "cc1/Basic/TargetInfo.hpp"
+#include <cstdlib>
+
+std::string TargetInfo::defaultSysroot() const {
+#ifdef CC1_MACOS_SDK
+  if (arch == AARCH64) {
+    const char *env = std::getenv("SDKROOT");
+    return env && *env ? env : CC1_MACOS_SDK;
+  }
+#endif
+  return {};
+}
 
 TargetInfo TargetInfo::i386() {
   TargetInfo T;
@@ -32,6 +43,6 @@ TargetInfo TargetInfo::aarch64() {
   T.sizeofPointer = 8;
   T.maxAlign = 16;
   T.datalayout = "e-m:o-i64:64-i128:128-n32:64-S128";
-  T.triple = "aarch64-apple-macosx13.0.0";
+  T.triple = "arm64-apple-macosx13.0.0";
   return T;
 }

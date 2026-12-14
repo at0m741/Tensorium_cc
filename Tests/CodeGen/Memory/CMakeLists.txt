@@ -49,11 +49,13 @@ foreach(FIXTURE IN ITEMS address_dereference pointer_aliasing pointer_control_fl
                          pointer_assignment pointer_address nested_pointer
                          pointer_rebinding pointer_arithmetic pointer_array
                          multidimensional_array pointer_null pointer_updates
-                         address_dereference2 pointer_compound void_pointer integer_returns)
+                         address_dereference2 pointer_compound void_pointer integer_returns
+                         record_members record_heap)
   cc1_add_memory_program(${FIXTURE})
 endforeach()
 
 cc1_add_memory_program(pointer_external ${CMAKE_CURRENT_SOURCE_DIR}/PointerExternalRuntime.c)
+cc1_add_memory_program(record_external ${CMAKE_CURRENT_SOURCE_DIR}/RecordExternalRuntime.c)
 cc1_add_memory_program(void_pointer_external ${CMAKE_CURRENT_SOURCE_DIR}/VoidPointerExternalRuntime.c)
 
 cc1_add_memory_rejection(void_pointer_arithmetic "invalid operands")
@@ -61,4 +63,6 @@ cc1_add_memory_rejection(void_pointer_dereference "dereference requires a pointe
 cc1_add_memory_rejection(void_pointer_const "incompatible return type")
 cc1_add_memory_rejection(narrow_return "not implemented for this declaration")
 cc1_add_memory_rejection(volatile_pointee "volatile pointees")
+cc1_add_memory_rejection(record_parameter "passing records by value")
+cc1_add_memory_rejection(record_volatile "volatile fields")
 cc1_add_memory_rejection(const_write "assignment requires a modifiable lvalue")

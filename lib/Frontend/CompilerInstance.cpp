@@ -1,3 +1,4 @@
+#include "SystemHeaders.hpp"
 #include "cc1/Frontend/CompilerInstance.hpp"
 #include "cc1/AST/ASTDump.hpp"
 #include "cc1/Lex/Lexer.hpp"
@@ -69,16 +70,6 @@ bool CompilerInstance::execute() {
     return true;
   }
 
-  const auto &mainFile = sources.add(filename, src);
-  Preprocessor preprocessor(sources, mainFile, diagnostics, opts,
-                            invocation.includeDirs);
-  if (!preprocessor.run())
-    return false;
-  if (preprocessOnly) {
-    output << preprocessor.text();
-    return true;
-  }
-
   TargetInfo target{};
   if (invocation.target) {
     target = *invocation.target;
@@ -94,6 +85,18 @@ bool CompilerInstance::execute() {
     return false;
 #endif
   }
+  auto headers = getSystemHeaders(invocation, target);
+  const auto &mainFile = sources.add(filename, src);
+  Preprocessor preprocessor(sources, mainFile, diagnostics, opts,
+                            invocation.includeDirs, headers.directories,
+                            std::move(headers.predefines));
+  if (!preprocessor.run())
+    return false;
+  if (preprocessOnly) {
+    output << preprocessor.text();
+    return true;
+  }
+
   Parser parser(preprocessor, ast, diagnostics, target, opts);
   unit = parser.parse();
   if (diagnostics.hasErrors()) {

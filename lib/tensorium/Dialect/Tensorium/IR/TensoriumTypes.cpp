@@ -31,8 +31,8 @@ PtrType::verify(llvm::function_ref<mlir::InFlightDiagnostic()> emitError,
   }
 
   if (!llvm::isa<mlir::IntegerType, mlir::FloatType, PtrType, ArrayType,
-                 VoidType>(pointeeType)) {
-    emitError() << "expected an integer, floating-point, array, void, or "
+                 RecordType, VoidType>(pointeeType)) {
+    emitError() << "expected an integer, floating-point, array, record, void, or "
                    "Tensorium pointer "
                    "pointee type, but got "
                 << pointeeType;
@@ -50,7 +50,7 @@ ArrayType::verify(llvm::function_ref<mlir::InFlightDiagnostic()> emitError,
     return mlir::failure();
   }
   if (!llvm::isa_and_nonnull<mlir::IntegerType, mlir::FloatType, PtrType,
-                             ArrayType>(elementType)) {
+                             ArrayType, RecordType>(elementType)) {
     emitError() << "expected a supported array element type";
     return mlir::failure();
   }

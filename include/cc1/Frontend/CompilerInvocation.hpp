@@ -24,6 +24,9 @@ struct CompilerInvocation {
   WarningOptions warningOptions;
   LangOptions langOptions = LangOptions::forc99();
   std::vector<std::string> includeDirs;
+  std::vector<std::string> systemIncludeDirs;
+  std::string sysroot;
+  bool noStdInc = false;
   std::optional<TargetInfo> target;
 };
 

@@ -54,9 +54,9 @@ struct Input {
   SourceLoc end;
 };
 
-Input normalize(const SourceFile &file) {
+Input normalize(const SourceFile &file, bool system = false) {
   Input result;
-  SourceLoc loc{file.filename.c_str(), 1, 1};
+  SourceLoc loc{file.filename.c_str(), 1, 1, system};
   const auto &source = file.content;
   for (size_t i = 0; i < source.size();) {
     if (source[i] == '\\' && i + 1 < source.size() &&
@@ -131,7 +131,8 @@ std::vector<PPToken> tokenize(const Input &input, DiagnosticEngine &diag,
     // strings.
     const bool header = tokens.size() == lineStart + 2 &&
                         tokens[lineStart].text == "#" &&
-                        tokens[lineStart + 1].text == "include";
+                        (tokens[lineStart + 1].text == "include" ||
+                         tokens[lineStart + 1].text == "include_next");
     if (header && (s[i] == '<' || s[i] == '"')) {
       const char close = s[i++] == '<' ? '>' : '"';
       while (i < s.size() && s[i] != close && s[i] != '\n')
@@ -238,10 +239,14 @@ struct Conditional {
 Preprocessor::Preprocessor(SourceManager &sources, const SourceFile &mainFile,
                            DiagnosticEngine &diagnostics,
                            const LangOptions &options,
-                           std::vector<std::string> includeDirs)
+                           std::vector<std::string> includeDirs,
+                           const std::vector<std::string> &systemDirs,
+                           std::string predefines)
     : _sources(sources), _main(mainFile), _diag(diagnostics), _options(options),
-      _includeDirs(std::move(includeDirs)),
+      _includeDirs(std::move(includeDirs)), _systemBegin(_includeDirs.size()),
+      _predefines(std::move(predefines)),
       _end{mainFile.filename.c_str(), 1, 1} {
+  _includeDirs.insert(_includeDirs.end(), systemDirs.begin(), systemDirs.end());
   const auto now = std::time(nullptr);
   const auto *local = std::localtime(&now);
   _date = "??? ?? ????";
@@ -267,7 +272,8 @@ bool Preprocessor::isPredefined(const std::string &name) const {
 }
 
 bool Preprocessor::isDefined(const std::string &name) const {
-  return isPredefined(name) || _macros.count(name);
+  return name == "__has_include" || name == "__has_include_next" ||
+         isPredefined(name) || _macros.count(name);
 }
 
 PPToken Preprocessor::predefined(const PPToken &token) const {
@@ -634,7 +640,8 @@ bool Preprocessor::define(const std::vector<PPToken> &args, SourceLoc loc) {
 }
 
 bool Preprocessor::condition(const std::vector<PPToken> &input, SourceLoc loc,
-                             bool &result) {
+                             bool &result, const SourceFile &file,
+                             size_t nextDir) {
   std::vector<PPToken> prepared;
   for (size_t i = 0; i < input.size(); ++i) {
     if (input[i].kind != PPToken::Identifier || input[i].text != "defined") {
@@ -657,19 +664,47 @@ bool Preprocessor::condition(const std::vector<PPToken> &input, SourceLoc loc,
     prepared.push_back({PPToken::Number, exists ? "1" : "0", at, false, {}});
   }
   std::vector<PPToken> expanded;
-  return expand(prepared, expanded) &&
-         evaluatePPExpression(expanded, _diag, _options, loc, result);
+  if (!expand(prepared, expanded))
+    return false;
+  prepared.clear();
+  for (size_t i = 0; i < expanded.size(); ++i) {
+    auto &token = expanded[i];
+    if (token.text != "__has_include" && token.text != "__has_include_next") {
+      prepared.push_back(std::move(token));
+      continue;
+    }
+    const size_t start = i + 2;
+    if (i + 1 >= expanded.size() || expanded[i + 1].text != "(") {
+      _diag.error(token.loc, "expected '(' after " + token.text);
+      return false;
+    }
+    i = start;
+    while (i < expanded.size() && expanded[i].text != ")")
+      ++i;
+    if (i == expanded.size()) {
+      _diag.error(token.loc, "unterminated header probe");
+      return false;
+    }
+    auto header = findHeader(
+        file, {expanded.begin() + start, expanded.begin() + i}, token.loc,
+        nextDir, token.text == "__has_include_next", true);
+    if (_diag.hasErrors())
+      return false;
+    prepared.push_back(
+        {PPToken::Number, header ? "1" : "0", token.loc, false, {}});
+  }
+  return evaluatePPExpression(prepared, _diag, _options, loc, result);
 }
 
-bool Preprocessor::include(const SourceFile &file,
-                           std::vector<PPToken> arguments, SourceLoc loc,
-                           unsigned depth) {
+std::optional<Preprocessor::Header>
+Preprocessor::findHeader(const SourceFile &file, std::vector<PPToken> arguments,
+                         SourceLoc loc, size_t nextDir, bool next, bool probe) {
   if (!arguments.empty() && arguments.front().kind != PPToken::Header &&
       arguments.front().kind != PPToken::String &&
       arguments.front().text != "<") {
     std::vector<PPToken> expanded;
     if (!expand(arguments, expanded))
-      return false;
+      return std::nullopt;
     arguments = std::move(expanded);
   }
   std::string header;
@@ -688,31 +723,34 @@ bool Preprocessor::include(const SourceFile &file,
   } else {
     _diag.error(loc,
                 "expected a quoted or angle-bracket filename after #include");
-    return false;
+    return std::nullopt;
   }
   if (header.empty()) {
     _diag.error(loc, "empty include filename");
-    return false;
+    return std::nullopt;
   }
-  std::vector<std::filesystem::path> directories;
-  if (quoted)
-    directories.push_back(std::filesystem::path(file.filename).parent_path());
-  for (const auto &directory : _includeDirs)
-    directories.emplace_back(directory);
-  for (const auto &directory : directories) {
-    const auto path = (directory / header).lexically_normal();
+  auto search = [&](std::filesystem::path directory, size_t resume,
+                    bool system) -> std::optional<Header> {
+    auto path = (directory / header).lexically_normal();
     std::error_code error;
     if (!std::filesystem::is_regular_file(path, error))
-      continue;
-    const auto *included = _sources.load(path.string(), loc);
-    return included && process(*included, depth + 1, loc);
-  }
-  _diag.error(loc, "include file '" + header + "' not found");
-  return false;
+      return std::nullopt;
+    return Header{path.string(), resume, system};
+  };
+  if (!next && (quoted || std::filesystem::path(header).is_absolute()))
+    if (auto local = search(std::filesystem::path(file.filename).parent_path(),
+                            nextDir, loc.systemHeader))
+      return local;
+  for (size_t i = next ? nextDir : 0; i < _includeDirs.size(); ++i)
+    if (auto found = search(_includeDirs[i], i + 1, i >= _systemBegin))
+      return found;
+  if (!probe)
+    _diag.error(loc, "include file '" + header + "' not found");
+  return std::nullopt;
 }
 
 bool Preprocessor::process(const SourceFile &file, unsigned depth,
-                           SourceLoc includeLoc) {
+                           SourceLoc includeLoc, size_t nextDir, bool system) {
   if (_once.count(&file) && _visited.count(&file))
     return true;
   if (depth >= 64) {
@@ -720,7 +758,7 @@ bool Preprocessor::process(const SourceFile &file, unsigned depth,
     return false;
   }
   _visited.insert(&file);
-  const auto input = normalize(file);
+  const auto input = normalize(file, system);
   if (&file == &_main)
     _end = input.end;
   const auto tokens = tokenize(input, _diag, _options);
@@ -769,7 +807,7 @@ bool Preprocessor::process(const SourceFile &file, unsigned depth,
         selected = isDefined(args[0].text);
         if (directive == "ifndef")
           selected = !selected;
-      } else if (active && !condition(args, loc, selected)) {
+      } else if (active && !condition(args, loc, selected, file, nextDir)) {
         return false;
       }
       stack.push_back(
@@ -788,7 +826,7 @@ bool Preprocessor::process(const SourceFile &file, unsigned depth,
         }
         bool selected = false;
         if (frame.parentActive && !frame.taken &&
-            !condition(args, loc, selected))
+            !condition(args, loc, selected, file, nextDir))
           return false;
         frame.active = frame.parentActive && !frame.taken && selected;
         frame.taken = frame.taken || frame.active;
@@ -825,21 +863,32 @@ bool Preprocessor::process(const SourceFile &file, unsigned depth,
         return false;
       }
       _macros.erase(args[0].text);
-    } else if (directive == "include") {
-      if (!include(file, std::move(args), loc, depth))
+    } else if (directive == "include" || directive == "include_next") {
+      auto header = findHeader(file, std::move(args), loc, nextDir,
+                               directive == "include_next", false);
+      if (!header)
+        return false;
+      auto *included = _sources.load(header->path, loc);
+      if (!included || !process(*included, depth + 1, loc, header->nextDir,
+                                header->system))
         return false;
     } else if (directive == "pragma" && args.size() == 1 &&
                args[0].text == "once") {
       _once.insert(&file);
-    } else if (directive == "error") {
+    } else if (directive == "error" || directive == "warning") {
       std::string message;
       for (const auto &arg : args) {
         if (!message.empty())
           message += ' ';
         message += arg.text;
       }
-      _diag.error(loc, message.empty() ? "#error" : "#error " + message);
-      return false;
+      auto text = "#" + directive + (message.empty() ? "" : " " + message);
+      if (directive == "error") {
+        _diag.error(loc, text);
+        return false;
+      }
+      if (!system)
+        _diag.warning(loc, text);
     } else {
       _diag.error(loc,
                   "unsupported preprocessing directive '#" + directive + "'");
@@ -858,6 +907,9 @@ bool Preprocessor::process(const SourceFile &file, unsigned depth,
 bool Preprocessor::run() {
   if (!_ran) {
     _ran = true;
+    if (!_predefines.empty() &&
+        !process(_sources.add("<built-in>", _predefines), 0, _end))
+      return false;
     if (!process(_main, 0, _end))
       _output.clear();
   }
@@ -873,6 +925,7 @@ Token Preprocessor::next() {
     Lexer lexer(raw.text, raw.loc.filename, _diag, _options, raw.loc,
                 raw.spellingLocations);
     Token token = lexer.next();
+    token.loc.systemHeader = raw.loc.systemHeader;
     if (!token.isError() && !lexer.next().isEof()) {
       _diag.error(raw.loc, "invalid preprocessing token '" + raw.text + "'",
                   raw.text.size());

@@ -7,7 +7,8 @@ bool isFrontendInvocation(int argc, char **argv) {
     std::string arg = argv[i];
     if (arg == "--")
       break;
-    if (arg == "-o" || arg == "-I" || arg == "-L" || arg == "-l") {
+    if (arg == "-o" || arg == "-I" || arg == "-L" || arg == "-l" ||
+        arg == "-isystem" || arg == "-isysroot") {
       ++i; // An option value can happen to look like a frontend flag.
       continue;
     }
@@ -53,6 +54,16 @@ bool parseOptions(int argc, char **argv, DriverOptions &options,
       options.diagnosticColor = arg;
     } else if (parseFlags && parseWarningOption(arg, options.warningOptions)) {
       // Forward the final warning configuration to each frontend invocation.
+    } else if (parseFlags && arg == "-nostdinc") {
+      options.noStdInc = true;
+    } else if (parseFlags && arg == "-isysroot") {
+      if (!argument(options.sysroot))
+        return false;
+    } else if (parseFlags && arg == "-isystem") {
+      std::string directory;
+      if (!argument(directory))
+        return false;
+      options.systemIncludeDirs.push_back(directory);
     } else if (parseFlags && arg == "-c") {
       object = true;
     } else if (parseFlags && arg == "-S") {
@@ -138,6 +149,9 @@ void printHelp(std::ostream &output, const std::string &programName) {
          "  -S                  Compile each C input to native assembly\n"
          "  -o FILE             Select output (default: a.out when linking)\n"
          "  -I DIR              Add a C include directory\n"
+         "  -isystem DIR        Search after user include directories\n"
+         "  -isysroot DIR       Select the SDK root for headers and linking\n"
+         "  -nostdinc           Disable default header directories\n"
          "  -L DIR, -l NAME     Add a native library search path or library\n"
          "  -O0|-O1|-O2|-O3|-Os|-Oz  Select native backend optimization\n"
          "  -v                  Print commands as they execute\n"

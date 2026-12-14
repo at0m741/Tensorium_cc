@@ -6,6 +6,9 @@
 using tensorium::createOp;
 
 mlir::LogicalResult MLIRGen::emitDiscardedExpr(const Expr &expr) {
+  if (auto *cast = dynamic_cast<const CastExpr *>(&expr))
+    if (cast->toType->isVoid())
+      return emitDiscardedExpr(*cast->operand);
   if (auto *call = dynamic_cast<const CallExpr *>(&expr))
     return emitCall(*call);
   if (auto *binary = dynamic_cast<const BinaryExpr *>(&expr)) {

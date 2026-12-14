@@ -36,10 +36,15 @@ mlir::Type MLIRGen::lowerType(const ::Type &type, SourceLoc loc) {
   case Type::DOUBLE:
     return builder.getF64Type();
 
+  case Type::STRUCT:
+  case Type::UNION:
+    return lowerRecord(type, loc);
+
   case Type::POINTER: {
     if (!type.pointee ||
         !(type.pointee->isVoid() || type.pointee->isArithmetic() ||
-          type.pointee->isPointer() || type.pointee->isArray())) {
+          type.pointee->isPointer() || type.pointee->isArray() ||
+          type.pointee->getRecordDecl())) {
       diag.error(loc, "MLIR generation currently supports only pointers "
                       "to supported object types");
       return {};

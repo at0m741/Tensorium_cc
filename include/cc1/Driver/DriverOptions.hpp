@@ -16,6 +16,9 @@ struct DriverOptions {
   Action action = Action::Link;
   std::vector<Input> inputs;
   std::vector<std::string> includeDirs;
+  std::vector<std::string> systemIncludeDirs;
+  std::string sysroot;
+  bool noStdInc = false;
   std::string output;
   std::string optimization = "-O0";
   std::string cc1, optimizer, translator, clang;

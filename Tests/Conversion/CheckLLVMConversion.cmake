@@ -17,6 +17,14 @@ if("${OUTPUT}" MATCHES "tensorium\\.|!tensorium|unrealized_conversion_cast" OR
    NOT "${OUTPUT}" MATCHES "llvm.func" OR NOT "${DIAGNOSTIC}" STREQUAL "")
   message(FATAL_ERROR "Conversion did not produce clean LLVM IR:\n${OUTPUT}\n${DIAGNOSTIC}")
 endif()
+if(SOURCE MATCHES "record(32|64)\\.mlir$")
+  string(REGEX MATCHALL "llvm.getelementptr" GEPS "${OUTPUT}")
+  list(LENGTH GEPS COUNT)
+  if(NOT COUNT EQUAL 1 OR NOT OUTPUT MATCHES "llvm.getelementptr[^\n]*\\[0, 1\\]" OR
+     NOT OUTPUT MATCHES "llvm.load")
+    message(FATAL_ERROR "Expected one struct GEP and a field load:\n${OUTPUT}")
+  endif()
+endif()
 if(SOURCE MATCHES "layout(32|64)\\.mlir$")
   set(BITS "${CMAKE_MATCH_1}")
   if(NOT "${OUTPUT}" MATCHES "llvm.ptrtoint[^\n]*to i${BITS}" OR

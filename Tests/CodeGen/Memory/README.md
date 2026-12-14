@@ -7,6 +7,13 @@ element-based differences, increments, null pointers and unevaluated `sizeof`
 operands. Compound integer assignments check promotion, narrowing, result values
 and evaluation of the left-hand address exactly once.
 
+`record_members.c` checks nested fields, a zero-initialized global, structure
+assignment, union storage, shadowed tags and an incremented base pointer.
+`record_heap.c` uses recursive pointers, `malloc`, `strcpy` and `free`.
+`record_external.c` shares a structure array containing a union with
+`RecordExternalRuntime.c`, compiled separately by Clang. Each side checks
+values written by the other.
+
 `pointer_external.c` uses `PointerExternalRuntime.c`, compiled separately by
 Clang. Calls cross the boundary in both directions and check pointer arguments,
 pointer results and writes through `int **`.

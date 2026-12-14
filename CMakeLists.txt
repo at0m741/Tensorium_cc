@@ -84,7 +84,20 @@ target_link_libraries(cc1_sema PUBLIC cc1_ast)
 cc1_add_module(cc1_frontend
   lib/Frontend/CompilerInvocation.cpp
   lib/Frontend/CompilerInstance.cpp
+  lib/Frontend/SystemHeaders.cpp
 )
+if(APPLE)
+  set(CC1_MACOS_SDK "${CMAKE_OSX_SYSROOT}")
+  if(NOT IS_DIRECTORY "${CC1_MACOS_SDK}")
+    execute_process(COMMAND xcrun --sdk macosx --show-sdk-path
+      OUTPUT_VARIABLE CC1_MACOS_SDK OUTPUT_STRIP_TRAILING_WHITESPACE)
+  endif()
+  execute_process(COMMAND xcrun --sdk macosx clang -print-resource-dir
+    OUTPUT_VARIABLE CC1_CLANG_RESOURCES OUTPUT_STRIP_TRAILING_WHITESPACE)
+  target_compile_definitions(cc1_basic PRIVATE CC1_MACOS_SDK="${CC1_MACOS_SDK}")
+  target_compile_definitions(cc1_frontend PRIVATE
+    CC1_CLANG_RESOURCES="${CC1_CLANG_RESOURCES}")
+endif()
 target_link_libraries(cc1_frontend
   PUBLIC cc1_ast
   PRIVATE cc1_parse cc1_sema
@@ -129,6 +142,7 @@ if(CC1_ENABLE_MLIR)
     lib/CodeGen/LocalStorageAnalysis.cpp
     lib/CodeGen/MLIRGen.cpp
     lib/CodeGen/MLIRGenTypes.cpp
+    lib/CodeGen/MLIRGenRecords.cpp
     lib/CodeGen/MLIRGenExpr.cpp
     lib/CodeGen/MLIRGenLiterals.cpp
     lib/CodeGen/MLIRGenInit.cpp

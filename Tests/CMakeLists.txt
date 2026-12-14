@@ -90,6 +90,14 @@ add_test(NAME preprocessor_cli
 )
 set_tests_properties(preprocessor_cli PROPERTIES TIMEOUT 10)
 
+if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+  foreach(header IN ITEMS stddef stdint stdbool limits assert stdio stdlib string all)
+    add_test(NAME system_headers_${header}
+      COMMAND cc1 -fsyntax-only
+        "${CMAKE_CURRENT_SOURCE_DIR}/Frontend/SystemHeaders/${header}.c")
+  endforeach()
+endif()
+
 # Optional differential coverage; normal tests do not require Clang or Python.
 find_program(CC1_REFERENCE_CLANG NAMES clang)
 find_package(Python3 COMPONENTS Interpreter QUIET)

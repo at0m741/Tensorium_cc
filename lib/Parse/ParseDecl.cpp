@@ -1,7 +1,59 @@
 #include "cc1/Parse/Parser.hpp"
 #include <limits>
 
+// Only discard SDK annotations that leave the calling convention, object
+// layout and symbol name unchanged.
+bool Parser::parseSystemAttributes(const std::string &name) {
+  while (_cur.loc.systemHeader && check(TokenKind::IDENT)) {
+    if (_cur.text == "__asm" && !name.empty()) {
+      advance();
+      expect(TokenKind::L_PAREN, "expected '(' after __asm");
+      auto symbol = expect(TokenKind::STRING_LIT, "expected symbol name");
+      const bool darwin = target.triple.find("-apple-") != std::string::npos;
+      if (symbol.str_val != (darwin ? "_" + name : name)) {
+        error(symbol.loc,
+              "unsupported alternate symbol name for '" + name + "'");
+        return false;
+      }
+      expect(TokenKind::R_PAREN, "expected ')' after symbol name");
+      continue;
+    }
+    if (_cur.text != "__attribute__")
+      break;
+    advance();
+    expect(TokenKind::L_PAREN, "expected '(' after __attribute__");
+    expect(TokenKind::L_PAREN, "expected '(' before attributes");
+    do {
+      auto attr = expect(TokenKind::IDENT, "expected attribute name");
+      if (attr.text != "__noreturn__" && attr.text != "__deprecated__" &&
+          attr.text != "__const__" && attr.text != "__format__") {
+        error(attr.loc, "unsupported system attribute '" + attr.text + "'");
+        return false;
+      }
+      if (match(TokenKind::L_PAREN)) {
+        unsigned depth = 1;
+        while (depth) {
+          if (_cur.isEof()) {
+            error(attr.loc, "unterminated attribute");
+            return false;
+          }
+          auto token = advance();
+          if (token.is(TokenKind::L_PAREN))
+            ++depth;
+          else if (token.is(TokenKind::R_PAREN))
+            --depth;
+        }
+      }
+    } while (match(TokenKind::COMMA));
+    expect(TokenKind::R_PAREN, "expected ')' after attributes");
+    expect(TokenKind::R_PAREN, "expected ')' after __attribute__");
+  }
+  return !_diag.hasErrors();
+}
+
 Decl *Parser::parseDecl(bool global) {
+  if (!parseSystemAttributes())
+    return nullptr;
   SourceLoc loc = _cur.loc;
 
   // A typedef at the start of a statement normally introduces a declaration.
@@ -90,6 +142,8 @@ Decl *Parser::parseDecl(bool global) {
   }
 
   if (full->isFunction()) {
+    if (!parseSystemAttributes(name))
+      return nullptr;
     if (!global && check(TokenKind::L_BRACE)) {
       error(loc, "nested function definitions are not supported");
       return nullptr;
@@ -133,9 +187,14 @@ StorageClass Parser::parseStorageClass() {
   }
 }
 
-Qualifiers Parser::parseQualifiers() {
+Qualifiers Parser::parseQualifiers(bool pointer) {
   Qualifiers q;
   while (true) {
+    if (pointer && opts.allowRestrict && check(TokenKind::IDENT) &&
+        _cur.text == "restrict") {
+      advance();
+      continue;
+    }
     if (match(TokenKind::KW_CONST)) {
       q.isConst = true;
       continue;
@@ -150,6 +209,10 @@ Qualifiers Parser::parseQualifiers() {
 }
 
 Type *Parser::parseTypeSpec() {
+  if (opts.allowBool && check(TokenKind::IDENT) && _cur.text == "_Bool") {
+    advance();
+    return types.make(Type::BOOL);
+  }
   if (check(TokenKind::KW_STRUCT) || check(TokenKind::KW_UNION))
     return parseStructOrUnion();
   if (check(TokenKind::KW_ENUM))
@@ -258,7 +321,7 @@ done:
 
 Type *Parser::parsePointer(Type *base) {
   while (match(TokenKind::MUL)) {
-    Qualifiers q = parseQualifiers();
+    Qualifiers q = parseQualifiers(true);
     base = types.ptrTo(base);
     base->quals = q;
   }

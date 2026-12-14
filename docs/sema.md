@@ -51,9 +51,11 @@ ctest --test-dir build -R '^ast_records$' --output-on-failure
 ```
 
 The typed dump reports [target layout](memory.md#target-contract) in bytes
-for complete definitions, including each member's offset. Native field
-addressing and record initializers remain unfinished. Bit-fields, flexible array members and unnamed
-members are diagnosed. A named field can have an anonymous record type.
+for complete definitions, including each member's offset. [Native field
+addressing](memory.md#structures-and-unions) uses the resolved field index.
+Brace initializers for records remain unfinished. Bit-fields, flexible array
+members and unnamed members are diagnosed. A named field can have an anonymous
+record type.
 
 Function signatures adjust array and function parameters to pointer types.
 `f(void)` has a prototype with no parameters; `f()` has an unspecified parameter

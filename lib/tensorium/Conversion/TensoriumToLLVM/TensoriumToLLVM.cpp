@@ -1,5 +1,6 @@
 #include "tensorium/Conversion/TensoriumToLLVM/TensoriumToLLVM.h"
 #include "TensoriumToLLVMCalls.h"
+#include "TensoriumToLLVMRecords.h"
 #include "mlir/Conversion/ArithToLLVM/ArithToLLVM.h"
 #include "mlir/Conversion/ControlFlowToLLVM/ControlFlowToLLVM.h"
 #include "mlir/Conversion/FuncToLLVM/ConvertFuncToLLVM.h"
@@ -26,8 +27,13 @@ namespace {
 
 class ObjectTypeConverter : public LLVMTypeConverter {
 public:
+  tensorium::detail::RecordMap records;
+
   ObjectTypeConverter(MLIRContext *context, const LowerToLLVMOptions &options)
       : LLVMTypeConverter(context, options) {
+    addConversion([this](tensorium::RecordType record) -> Type {
+      return records.lookup(record).type;
+    });
     addConversion([context](tensorium::PtrType) -> Type {
       return LLVM::LLVMPointerType::get(context);
     });
@@ -48,7 +54,26 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
                   ConversionPatternRewriter &rewriter) const override {
     auto loc = op.getLoc();
     const auto *converter = this->getTypeConverter();
-    if constexpr (std::is_same_v<Op, tensorium::AllocaOp>) {
+    if constexpr (std::is_same_v<Op, tensorium::RecordDefOp>) {
+      rewriter.eraseOp(op);
+    } else if constexpr (std::is_same_v<Op, tensorium::FieldAddrOp>) {
+      auto object = op.getBase().getType().getPointeeType();
+      auto record =
+          static_cast<const ObjectTypeConverter *>(converter)->records.lookup(
+              object);
+      if (!record.type)
+        return op.emitOpError("missing record storage");
+      if (record.isUnion) {
+        rewriter.replaceOp(op, adaptor.getBase());
+      } else {
+        SmallVector<LLVM::GEPArg> indices{0,
+                                          static_cast<int32_t>(op.getIndex())};
+        auto field =
+            createOp<LLVM::GEPOp>(rewriter, loc, adaptor.getBase().getType(),
+                                  record.type, adaptor.getBase(), indices);
+        rewriter.replaceOp(op, field.getResult());
+      }
+    } else if constexpr (std::is_same_v<Op, tensorium::AllocaOp>) {
       Type element =
           converter->convertType(op.getResult().getType().getPointeeType());
       if (!element)
@@ -163,9 +188,11 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
       // Tensorium object and void pointers share LLVM's opaque pointer type.
       rewriter.replaceOp(op, adaptor.getSource());
     } else if constexpr (std::is_same_v<Op, tensorium::LoadOp>) {
-      auto load = createOp<LLVM::LoadOp>(
-          rewriter, loc, converter->convertType(op.getResult().getType()),
-          adaptor.getAddress());
+      auto type = converter->convertType(op.getResult().getType());
+      if (!type)
+        return op.emitOpError("unsupported or incomplete loaded type");
+      auto load =
+          createOp<LLVM::LoadOp>(rewriter, loc, type, adaptor.getAddress());
       rewriter.replaceOp(op, load.getResult());
     } else if constexpr (std::is_same_v<Op, tensorium::StoreOp>) {
       createOp<LLVM::StoreOp>(rewriter, loc, adaptor.getValue(),
@@ -178,6 +205,8 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
     } else if constexpr (std::is_same_v<Op, tensorium::PtrOffsetOp>) {
       Type element =
           converter->convertType(op.getBase().getType().getPointeeType());
+      if (!element)
+        return op.emitOpError("pointer offset requires a complete type");
       SmallVector<LLVM::GEPArg> indices{adaptor.getOffset()};
       auto offset =
           createOp<LLVM::GEPOp>(rewriter, loc, adaptor.getBase().getType(),
@@ -186,6 +215,8 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
     } else if constexpr (std::is_same_v<Op, tensorium::ArrayDecayOp>) {
       Type array =
           converter->convertType(op.getBase().getType().getPointeeType());
+      if (!array)
+        return op.emitOpError("array decay requires a complete element type");
       SmallVector<LLVM::GEPArg> indices{0, 0};
       auto decay =
           createOp<LLVM::GEPOp>(rewriter, loc, adaptor.getBase().getType(),
@@ -224,6 +255,8 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
               ->getPointerBitwidth());
       Type element =
           converter->convertType(op.getLhs().getType().getPointeeType());
+      if (!element)
+        return op.emitOpError("pointer difference requires a complete type");
       auto lhs =
           createOp<LLVM::PtrToIntOp>(rewriter, loc, integer, adaptor.getLhs());
       auto rhs =
@@ -284,10 +317,17 @@ struct TensoriumToLLVMPass
     options.dataLayout = *parsed;
     options.overrideIndexBitwidth(parsed->getIndexSizeInBits(0));
     ObjectTypeConverter converter(&getContext(), options);
+    if (failed(tensorium::detail::prepareRecordStorage(
+            getOperation(), converter, converter.records))) {
+      signalPassFailure();
+      return;
+    }
     RewritePatternSet patterns(&getContext());
     tensorium::detail::populateExternalCallToLLVMConversionPatterns(converter,
                                                                     patterns);
     patterns.add<
+        MemoryLowering<tensorium::RecordDefOp>,
+        MemoryLowering<tensorium::FieldAddrOp>,
         MemoryLowering<tensorium::GlobalOp>,
         MemoryLowering<tensorium::PtrCastOp>,
         MemoryLowering<tensorium::GetGlobalOp>,

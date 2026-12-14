@@ -76,7 +76,8 @@ mlir::LogicalResult tensorium::GlobalOp::verify() {
   if (!mlir::isa<mlir::ModuleOp>((*this)->getParentOp()))
     return emitOpError("must be directly nested in a module");
   auto type = getObjectType();
-  if (!mlir::isa<mlir::IntegerType, mlir::FloatType, PtrType, ArrayType>(type))
+  if (!mlir::isa<mlir::IntegerType, mlir::FloatType, PtrType, ArrayType,
+                 RecordType>(type))
     return emitOpError("requires a supported object type");
   auto initial = getInitialValue();
   if (!initial) {

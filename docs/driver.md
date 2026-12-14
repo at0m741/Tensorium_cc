@@ -32,11 +32,54 @@ Multiple sources with colliding output basenames are rejected before execution.
 Object-only and archive-only link invocations require only the native backend.
 Library flags retain their order relative to input objects and sources.
 
-Supported options are `-c`, `-S`, `-o`, `-I`, `-L`, `-l`, `-v`, `--help`,
+Supported options include `-c`, `-S`, `-o`, `-I`, `-isystem`, `-isysroot`,
+`-nostdinc`, `-L`, `-l`, `-v`, `--help`,
 `--version`, `--`, and `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Oz`. The default
 optimization is `-O0`. Optimization options select Clang's native backend
 optimization; they do not enable new Tensorium or MOpt transformation passes.
 Unrecognized options and unsupported input formats are diagnosed.
+
+## System headers
+
+On macOS arm64, CMake uses an existing `CMAKE_OSX_SYSROOT` directory or asks
+`xcrun` for the macOS SDK. It also locates the Apple Clang resource directory
+with `xcrun --sdk macosx clang -print-resource-dir`. Reconfigure after moving
+the developer tools. At invocation time, `-isysroot DIR` overrides `SDKROOT`,
+which overrides the configured SDK. The native driver passes the selected
+root and the macOS 13.0 arm64 target to the backend and linker.
+
+CC1 uses the same include search for `-E`, `-fsyntax-only`, `--emit-mlir` and
+native builds. The first matching file wins.
+
+1. For a quoted include, search the directory containing the including file.
+2. Search `-I` directories in order, followed by `-isystem DIR` directories.
+3. Search `usr/include` under the selected SDK root.
+4. Search the compiler resource include directory for headers such as `stdbool.h`.
+
+`-nostdinc` removes the last two steps. The preprocessor handles
+`__has_include`, `__has_include_next` and `#include_next`. A user `#warning`
+produces a diagnostic. The same directive in a system header is suppressed.
+Unsupported system attributes and alternate linker names produce errors.
+
+```sh
+build-mlir/cc1 -E Tests/Frontend/SystemHeaders/all.c
+build-mlir/cc1 -isysroot "$(xcrun --sdk macosx --show-sdk-path)" \
+  Tests/Frontend/SystemHeaders/all.c -o /tmp/headers
+/tmp/headers
+ctest --test-dir build-mlir -R 'system_headers|preprocessor_cli' --output-on-failure
+```
+
+The [fixtures](../Tests/Frontend/SystemHeaders/) cover `stddef.h`, `stdint.h`,
+`stdbool.h`, `limits.h`, `assert.h`, `stdio.h`, `stdlib.h` and `string.h` separately
+and together. They exercise integer limits, member offsets, assertions, heap
+storage, strings, formatted output and a temporary file. Only referenced SDK
+prototypes and external objects need MLIR declarations.
+
+CC1 selects the SDK's ANSI declarations with `_ANSI_SOURCE` and keeps
+`__STDC_HOSTED__` at zero. Some C99 APIs, including `snprintf` on the tested SDK,
+are hidden. POSIX and Darwin extensions, arbitrary SDK headers, glibc discovery,
+floating-point calls and callback APIs such as `qsort` remain outside this
+tested subset. `-isysroot` changes the search root while keeping the host ABI.
 
 ## Pipeline and tool discovery
 
@@ -140,7 +183,7 @@ signed `-1` result for an invalid descriptor and a zero-length write with a null
 buffer. CTest runs this fixture through both driver commands at `-O0` and `-O2`
 on native 64-bit POSIX hosts. No printf, variadic ABI, string-literal CodeGen or
 SDK headers are required for this example. The manual typedefs describe LP64
-POSIX targets; automatic system-header integration remains future work.
+POSIX targets.
 
 The [global-array write fixture](../Tests/Driver/fixtures/write_global_array.c)
 combines static array slices and nested-array element addresses with void-pointer
@@ -170,11 +213,10 @@ them in command-line order, and forwards the final setting to each C compilation
 They report source/destination types and target widths, with explanatory notes;
 they do not stop compilation. See [the semantic diagnostic scope](sema.md#integer-conversion-warnings).
 
-This is a native host-target driver. Cross-target selection, sysroot and SDK
-discovery, `-D`/`-U`, `-std`, debug options, dependency files, response files,
+This is a native host-target driver. Cross-target selection, automatic SDK
+discovery outside macOS arm64, `-D`/`-U`, `-std`, debug options, dependency files, response files,
 stdin/stdout compilation, LTO, shared-library creation and installation/package
-rules remain future work. System include directories are not discovered
-automatically. Language and ABI limitations remain those of CC1/CodeGen; adding
+rules remain future work. Language and ABI limitations remain those of CC1/CodeGen; adding
 the driver does not establish full C99 or hosted-library compatibility.
 
 Tests use real `.c` and `.h` fixtures and execute generated programs. Coverage

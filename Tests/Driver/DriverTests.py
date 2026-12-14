@@ -83,6 +83,27 @@ class Tests:
                         "-o", "abi-program")
             self.run([self.directory / "abi-program"])
 
+    def system_headers(self):
+        sources = self.fixtures.parent.parent / "Frontend" / "SystemHeaders"
+        expected = {"all": "Tensorium 9 42 2147483647 8\n", "stdio": "read tensorium\n"}
+        headers = ("stddef", "stdint", "stdbool", "limits", "assert",
+                   "stdio", "stdlib", "string", "all")
+        for optimization in ("-O0", "-O2"):
+            for name in headers:
+                build = self.driver(optimization, sources / (name + ".c"), "-o", name)
+                assert "overriding the module target triple" not in build.stderr, build
+                result = self.run([self.directory / name])
+                assert result.stdout == expected.get(name, "") and not result.stderr, result
+        self.driver("-nostdinc", sources / "all.c", status=1,
+                    contains="include file 'stddef.h' not found")
+        self.driver("-nostdinc", "-isystem", sources / "system", "-I", sources / "user",
+                    sources / "search.c", "-o", "search", contains="#warning user warning")
+        self.run([self.directory / "search"])
+        self.driver("-isysroot", sources / "sdk", "-c", sources / "sysroot.c")
+        ir = self.run([self.args.cc1, "--emit-mlir", sources / "all.c"]).stdout
+        assert "@malloc" in ir and "@printf" in ir, ir
+        assert "@qsort" not in ir and "@__stdoutp" not in ir, ir
+
     def initializers(self):
         fixtures = self.fixtures.parent.parent / "CodeGen" / "Initializers" / "valid"
         for optimization in ("-O0", "-O2"):

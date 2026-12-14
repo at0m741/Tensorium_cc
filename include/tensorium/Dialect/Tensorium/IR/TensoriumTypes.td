@@ -14,6 +14,17 @@ def Tensorium_VoidType : TypeDef<Tensorium_Dialect, "Void"> {
   }];
 }
 
+def Tensorium_RecordType : TypeDef<Tensorium_Dialect, "Record"> {
+  let mnemonic = "record";
+  let summary = "Nominal structure or union identified by a module symbol";
+  let description = [{
+    Referencing the definition by name permits recursive pointer fields.
+    An incomplete record can only be used behind pointers.
+  }];
+  let parameters = (ins "::mlir::FlatSymbolRefAttr":$name);
+  let assemblyFormat = "`<` $name `>`";
+}
+
 def Tensorium_PtrType : TypeDef<Tensorium_Dialect, "Ptr"> {
   let mnemonic = "ptr";
 

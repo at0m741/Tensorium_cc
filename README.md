@@ -3,9 +3,9 @@
 A C frontend with an optional MLIR backend. The supported C subset is still
 growing.
 
-See [C99 coverage and remaining work](docs/coverage.md) for the current feature
-inventory, the distinction between frontend and CodeGen support, known issues
-and implementation priorities.
+See the [project readiness checklist](docs/project-readiness.md) for practical
+build milestones and [C99 coverage](docs/coverage.md) for the current feature
+inventory, frontend and CodeGen support, and known issues.
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
@@ -48,15 +48,27 @@ Integer narrowing warnings are enabled by default and include target widths and
 an explanatory note. Use `-Wno-implicit-int-conversion` to disable them; see
 [the diagnostic scope](docs/sema.md#integer-conversion-warnings).
 
-A first terminal-output example uses native `write` with a byte buffer:
+On macOS arm64, CC1 finds the SDK and compiler headers automatically. The
+[combined example](Tests/Frontend/SystemHeaders/all.c) uses eight standard
+headers and calls `malloc`, `strcpy`, `printf` and `free` without manual prototypes.
+
+```sh
+build-mlir/cc1 Tests/Frontend/SystemHeaders/all.c -o /tmp/header-example
+/tmp/header-example
+# Tensorium 9 42 2147483647 8
+```
+
+See [system headers](docs/driver.md#system-headers) for the tested subset,
+search order and SDK overrides.
+
+The native `write` example uses a byte buffer.
 
 ```sh
 build-mlir/cc1 Tests/Driver/fixtures/write.c -o /tmp/write-example
 /tmp/write-example
 ```
 
-This example uses a manual LP64 POSIX declaration; SDK-header integration remains
-unfinished. Narrow character literals and string-literal storage are implemented
+This example still declares the LP64 POSIX signature manually. Narrow character literals and string-literal storage are implemented
 through constant byte-array globals. See the
 [literal test guide](Tests/CodeGen/Literals/README.md) and
 [the write example](docs/driver.md#native-write-example).

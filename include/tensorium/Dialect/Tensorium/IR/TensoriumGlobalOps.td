@@ -1,7 +1,7 @@
 #ifndef TENSORIUM_GLOBAL_OPS_TD
 #define TENSORIUM_GLOBAL_OPS_TD
 
-def Tensorium_GlobalOp : Tensorium_Op<"global", [Symbol,
+def Tensorium_GlobalOp : Tensorium_SymbolOp<"global", [
     DeclareOpInterfaceMethods<SymbolUserOpInterface>]> {
   let summary = "Declare or define a global object";
   let description = [{
@@ -23,30 +23,9 @@ def Tensorium_GlobalOp : Tensorium_Op<"global", [Symbol,
     Tensorium_GlobalLinkage:$linkage, OptionalAttr<AnyAttr>:$initial_value,
     UnitAttr:$constant);
   let assemblyFormat = "$linkage $sym_name `:` $object_type attr-dict";
-  let extraClassDeclaration = [{
-    ::mlir::StringAttr getNameAttr() { return getSymNameAttr(); }
-    ::mlir::SymbolTable::Visibility getVisibility() {
-      // SymbolTable dispatches through this interface: read storage directly.
-      auto attr = (*this)->getAttrOfType<::mlir::StringAttr>(
-          "sym_visibility");
-      if (!attr || attr.getValue() == "public")
-        return ::mlir::SymbolTable::Visibility::Public;
-      return attr.getValue() == "private"
-          ? ::mlir::SymbolTable::Visibility::Private
-          : ::mlir::SymbolTable::Visibility::Nested;
-    }
-    void setVisibility(::mlir::SymbolTable::Visibility visibility) {
-      auto name = "sym_visibility";
-      if (visibility == ::mlir::SymbolTable::Visibility::Public) {
-        (*this)->removeAttr(name);
-        return;
-      }
-      (*this)->setAttr(name, ::mlir::StringAttr::get(getContext(),
-          visibility == ::mlir::SymbolTable::Visibility::Private
-              ? "private" : "nested"));
-    }
+  let extraClassDeclaration = !strconcat(symbolMethods, [{
     bool isDeclaration() { return !getInitialValue(); }
-  }];
+  }]);
   let hasVerifier = 1;
 }
 

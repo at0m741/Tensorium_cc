@@ -23,6 +23,7 @@ MLIRGen::generate(const TranslationUnit &unit) {
                                   builder.getStringAttr(target.triple));
 
   globals.clear();
+  records.clear();
   stringLiterals.clear();
   arrayInitializers.clear();
   nextStringId = 0;
@@ -48,6 +49,8 @@ MLIRGen::generate(const TranslationUnit &unit) {
     }
     const Decl *key =
         function->canonicalDecl ? function->canonicalDecl : function;
+    if (function->loc.systemHeader && !function->body && !key->referenced)
+      continue;
     auto found = selected.find(key);
     if (found == selected.end()) {
       order.push_back(key);
