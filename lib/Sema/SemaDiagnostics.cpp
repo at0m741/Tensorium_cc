@@ -1,7 +1,6 @@
 #include "cc1/AST/ConstantExpr.hpp"
 #include "cc1/Sema/Sema.hpp"
 #include <cstdint>
-#include <limits>
 
 namespace {
 unsigned integerWidth(const Type &type, const TargetInfo &target) {
@@ -27,29 +26,6 @@ unsigned integerWidth(const Type &type, const TargetInfo &target) {
   default:
     return 0;
   }
-}
-
-// Only suppress a sizeof diagnostic when the supported object size is known.
-// This does not extend the static-initializer constant-expression rules.
-std::optional<std::uint64_t> objectSize(const Type &type,
-                                        const TargetInfo &target) {
-  if (type.isIntegral()) {
-    const unsigned width = integerWidth(type, target);
-    return width ? std::optional<std::uint64_t>((width + 7) / 8) : std::nullopt;
-  }
-  if (type.isPointer())
-    return target.sizeofPointer;
-  if (type.kind == Type::FLOAT)
-    return target.sizeofFloat;
-  if (type.kind == Type::DOUBLE)
-    return target.sizeofDouble;
-  if (type.isArray() && type.arraySize > 0) {
-    auto element = objectSize(*type.elemType, target);
-    if (element && *element <= std::numeric_limits<std::uint64_t>::max() /
-                                   static_cast<unsigned>(type.arraySize))
-      return *element * static_cast<unsigned>(type.arraySize);
-  }
-  return std::nullopt;
 }
 
 bool negative(const IntegerConstant &value) {
@@ -98,12 +74,6 @@ void Sema::diagnoseIntegerConversion(const Expr &expr, Type *from, Type *to,
   // Inspect the value before the conversion, using target rather than host
   // widths.
   auto constant = evaluateIntegerConstant(expr, target).value;
-  if (!constant) {
-    if (auto *size = dynamic_cast<const SizeofExpr *>(&expr)) {
-      if (auto bytes = objectSize(*size->operandType, target))
-        constant = IntegerConstant{*bytes, sourceWidth, true};
-    }
-  }
   if (constant && fits(*constant, destinationWidth, to->isSigned()))
     return;
 

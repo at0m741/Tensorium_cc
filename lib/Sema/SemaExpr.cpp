@@ -1,4 +1,5 @@
 #include "SemaInternal.hpp"
+#include "cc1/AST/TypeLayout.hpp"
 #include "cc1/Sema/Sema.hpp"
 #include <algorithm>
 #include <cctype>
@@ -329,6 +330,8 @@ Type *Sema::analyzeExpr(Expr *&expr) {
       return nullptr;
     if (!operand->isComplete())
       return fail(s->loc, "sizeof requires a complete object type");
+    if (!getTypeLayout(*operand, target))
+      return fail(s->loc, "object size exceeds the target size_t range");
     result = sizeType();
   } else if (auto *c = dynamic_cast<CastExpr *>(expr)) {
     Type *operand = analyzeExpr(c->operand);

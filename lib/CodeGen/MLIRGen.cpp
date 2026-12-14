@@ -36,7 +36,8 @@ MLIRGen::generate(const TranslationUnit &unit) {
   llvm::DenseMap<const Decl *, const FuncDecl *> selected;
   llvm::SmallVector<const Decl *> order;
   for (const Decl *decl : unit.decls) {
-    if (dynamic_cast<const TypedefDecl *>(decl) ||
+    if (dynamic_cast<const RecordDecl *>(decl) ||
+        dynamic_cast<const TypedefDecl *>(decl) ||
         dynamic_cast<const VarDecl *>(decl))
       continue;
     auto *function = dynamic_cast<const FuncDecl *>(decl);

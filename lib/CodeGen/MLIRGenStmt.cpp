@@ -56,7 +56,8 @@ mlir::LogicalResult MLIRGen::emitBlock(const CompoundStmt &block,
         }
         emitStore(value, address);
       }
-    } else if (dynamic_cast<const TypedefDecl *>(item)) {
+    } else if (dynamic_cast<const RecordDecl *>(item) ||
+               dynamic_cast<const TypedefDecl *>(item)) {
       continue;
     } else if (auto *nested = dynamic_cast<const CompoundStmt *>(item)) {
       if (mlir::failed(emitBlock(*nested, function)))

@@ -1,5 +1,6 @@
 #include "cc1/AST/ASTContext.hpp"
 #include "cc1/AST/ASTDump.hpp"
+#include "cc1/AST/TypeLayout.hpp"
 #include "cc1/Lex/Lexer.hpp"
 #include "cc1/Parse/Parser.hpp"
 #include "cc1/Sema/Sema.hpp"
@@ -81,6 +82,9 @@ void sharesIdentityAcrossParsedReferencesAndQualification() {
 
   auto *qualified = types.qualified(structures.front(), {true, true});
   auto *array = types.arrayOf(qualified, 2);
+  expect(!getTypeLayout(*array, fixture.target) &&
+             getTypeLayout(*types.ptrTo(qualified), fixture.target).has_value(),
+         "only a pointer to an incomplete record should have a layout");
   expect(!array->isComplete(), "array of an incomplete record was complete");
   auto *definition = fixture.ast.create<StructDecl>();
   definition->name = "Node";
@@ -98,6 +102,9 @@ void sharesIdentityAcrossParsedReferencesAndQualification() {
            "an existing type retained stale completeness");
   expect(qualified->isComplete() && array->isComplete(),
          "qualification or array type copied record completeness");
+  auto layout = getTypeLayout(*array, fixture.target);
+  expect(layout && layout->size == 32 && layout->alignment == 8,
+         "layout did not follow a completed forward declaration");
   expect(&qualified->getRecordDecl()->getFields() == &definition->getFields(),
          "qualification copied record fields");
   expect(value->getParent() == definition && value->getIndex() == 0 &&
@@ -197,6 +204,63 @@ void parsesAndChecksDefinitions() {
   }
 }
 
+void checksTargetLayouts() {
+  Fixture fixture("layout");
+  Sema sema(fixture.ast, fixture.diag, fixture.target);
+  if (fixture.diag.hasErrors() || !sema.analyze(*fixture.unit))
+    throw std::runtime_error(fixture.output.str());
+  std::ostringstream dump;
+  dumpAST(fixture.unit, dump, 0, true, &fixture.target);
+  expect(dump.str().find("StructDecl Batch size=56 align=8") !=
+                 std::string::npos &&
+             dump.str().find("FieldDecl payload index=2 offset=40") !=
+                 std::string::npos,
+         "typed AST dump lost record or field layout");
+  for (const auto &target :
+       {TargetInfo::i386(), TargetInfo::x86_64(), TargetInfo::aarch64()}) {
+    auto check = [&](const char *name, std::uint64_t size, unsigned alignment,
+                     std::vector<std::uint64_t> offsets) {
+      for (auto *decl : fixture.unit->decls) {
+        if (decl->name != name)
+          continue;
+        auto layout = getTypeLayout(*decl->type, target);
+        if (layout && layout->size == size && layout->alignment == alignment &&
+            layout->fieldOffsets == offsets)
+          return;
+      }
+      throw std::runtime_error("incorrect layout for " + std::string(name) +
+                               " on " + target.triple);
+    };
+    check("Payload", 12, 4, {0, 0});
+    if (target.arch == TargetInfo::I386) {
+      check("Numeric", 36, 4, {0, 4, 12, 20, 32});
+      check("Node", 12, 4, {0, 4, 8});
+      check("Batch", 40, 4, {0, 4, 28});
+    } else {
+      if (target.arch == TargetInfo::X86_64)
+        check("Numeric", 64, 16, {0, 8, 16, 32, 48});
+      else
+        check("Numeric", 40, 8, {0, 8, 16, 24, 32});
+      check("Node", 16, 8, {0, 4, 8});
+      check("Batch", 56, 8, {0, 8, 40});
+    }
+  }
+  auto &types = fixture.ast.getTypes();
+  auto *large = types.arrayOf(types.intTy(), 1073741824);
+  auto wide = getTypeLayout(*large, TargetInfo::x86_64());
+  expect(!getTypeLayout(*large, TargetInfo::i386()) && wide &&
+             wide->size == 4294967296ULL,
+         "array size must fit the target size_t");
+  auto *padded = fixture.ast.create<StructDecl>();
+  auto *type = types.recordType(padded);
+  expect(
+      padded->completeDefinition(
+          {field(fixture.ast, "data", types.arrayOf(types.intTy(), 1073741823)),
+           field(fixture.ast, "tail", types.charTy())}) &&
+          !getTypeLayout(*type, TargetInfo::i386()),
+      "trailing padding overflowed size_t");
+}
+
 void rejectsInvalidRecords() {
   struct Case {
     const char *name;
@@ -205,6 +269,7 @@ void rejectsInvalidRecords() {
   };
   const Case cases[] = {
       {"incomplete_member", "member access requires a complete"},
+      {"sizeof_overflow", "object size exceeds the target size_t range"},
       {"before_definition", "member access requires a complete"},
       {"duplicate", "duplicate member 'x'"},
       {"redefinition", "redefinition of 'struct Data'"},
@@ -303,6 +368,7 @@ int main() {
     sharesIdentityAcrossParsedReferencesAndQualification();
     completesOnceAndPreservesOwnership();
     parsesAndChecksDefinitions();
+    checksTargetLayouts();
     rejectsInvalidRecords();
     resolvesMembersThroughTheSharedDefinition();
     std::cout << "[PASSED] record identity, qualification, completion and "

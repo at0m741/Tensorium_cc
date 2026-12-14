@@ -65,8 +65,8 @@ still block many otherwise small programs.
 | `&&`, `\|\|`, `?:`, comma expressions | Supported subset | Logical/conditional branches evaluate lazily with SSA block arguments; logical values normalize to C `int` 0/1. Conditional integer, object-pointer and void results are supported. Comma evaluates left then right, including discarded void expressions. Floating operands remain limited. |
 | Implicit conversions | Partial | Integral, lvalue-read, array-decay and supported pointer/null conversions exist. Floating and default-argument-promotion paths are incomplete in CodeGen. |
 | Explicit casts | Missing syntax | `CastExpr` exists in the AST, but the parser does not construct general explicit cast expressions. |
-| `sizeof` | Supported subset | Target-sized results for supported complete scalar/pointer/fixed-array types. Operands are not evaluated. Record, VLA and unsupported numeric type cases remain open. |
-| General constant expressions | Missing complete evaluator | A shared AST evaluator handles typed integer operators and lazy logical/conditional evaluation for globals, with target-width overflow, division-by-zero and shift checks. `sizeof` in static initializers, full C99 legality checks, null-pointer constant recognition and computed bounds remain unfinished. |
+| `sizeof` | Supported subset | Target-sized results for complete scalars, fixed arrays, structures and unions, including integer global initializers. Operands are unevaluated. VLAs remain unsupported. |
+| General constant expressions | Missing complete evaluator | A shared AST evaluator handles typed integer operators and lazy logical/conditional evaluation for globals, with target-width overflow, division-by-zero and shift checks. Full C99 legality checks, null-pointer constant recognition and computed bounds remain unfinished. |
 
 Primary sources:
 [expression generation](../lib/CodeGen/MLIRGenExpr.cpp),
@@ -91,7 +91,7 @@ Primary sources:
 | Static local objects | Partial frontend | Persistent storage, initialization and CodeGen remain missing. |
 | Struct and union definitions | Frontend subset | Named and anonymous record types, scoped tags, forward declarations, recursive pointers, nested fields, fixed arrays and qualified `.` and `->` access pass [semantic analysis](sema.md). Native record generation remains unfinished. |
 | Enum definitions | Missing syntax | Forward tags exist. Enum bodies and enumerators remain unsupported. |
-| Record layout and aggregate ABI | Missing | Field offsets, bit-fields, flexible array members, aggregate copies and native argument/result classification need implementation. |
+| Record layout and aggregate ABI | Partial | [Target layout](memory.md#target-contract) covers field offsets, alignment and padding for fixed-size records. Bit-fields, flexible array members, aggregate copies and native argument/result classification remain open. |
 | Aggregate and designated initializers | Partial | One-dimensional integer arrays accept brace lists, inferred sizes, scalar conversions and zero padding. Character arrays also accept string initializers. Multidimensional, record/union, pointer/floating array lists and designated initialization remain unfinished. |
 | Compound literals | Missing | C99 expressions such as `(struct Point){1, 2}` need syntax, type checking and storage semantics. |
 
@@ -157,7 +157,7 @@ A generated symbolic attribute carries the typed path into LLVM initializer
 regions. The function-prototype symbol-binding issue has been fixed.
 
 Remaining work includes complete C99 constant-expression legality in Sema,
-`sizeof` in static initializers, general aggregate/designated initializers, static
+general aggregate/designated initializers, static
 locals and broader tentative-definition/ABI
 coverage. [Global fixtures](../Tests/CodeGen/Globals/) now register emission,
 structure, rejection and native execution tests; their latest execution status
@@ -205,7 +205,7 @@ For the first practical multi-file C project:
    including canonical symbols, initialization, reads/writes and linkage cases.
 2. Extend brace lists to multidimensional/record initialization and implement designators.
 3. Extend the native driver with SDK/system include discovery and common build flags.
-4. Implement target record layout, native member addressing and initialization.
+4. Implement native record storage, member addressing and initialization.
 5. Extend pointer conversions, function signatures and library-call compatibility.
 
 Track completion using programs with several `.c`/`.h` files, global state,

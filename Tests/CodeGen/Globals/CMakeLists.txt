@@ -20,7 +20,7 @@ function(cc1_add_global_program fixture)
     set_tests_properties(mlir_global_${fixture}_runtime PROPERTIES TIMEOUT 30)
   endif()
 endfunction()
-foreach(FIXTURE IN ITEMS integer_initializer declarations constant_expressions zero_storage
+foreach(FIXTURE IN ITEMS integer_initializer declarations constant_expressions record_sizeof zero_storage
                          address_initializer address_objects address_offset
                          array_addresses multidimensional_addresses)
   cc1_add_global_program(${FIXTURE})

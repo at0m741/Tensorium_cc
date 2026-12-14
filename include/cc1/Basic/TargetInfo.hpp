@@ -12,6 +12,7 @@ struct TargetInfo {
   int sizeofPointer;
   int sizeofFloat = 4;
   int sizeofDouble = 8;
+  int sizeofLongDouble = 8;
   int maxAlign;
 
   std::string datalayout;
@@ -20,6 +21,4 @@ struct TargetInfo {
   static TargetInfo i386();
   static TargetInfo x86_64();
   static TargetInfo aarch64();
-
-  int sizeofType(/* Type::Kind */) const;
 };

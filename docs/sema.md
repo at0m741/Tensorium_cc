@@ -45,12 +45,14 @@ Use the [record fixtures](../Tests/AST/fixtures/records/) to inspect these check
 ```sh
 build/cc1 --dump-ast Tests/AST/fixtures/records/definition.c
 build/cc1 --dump-sema Tests/AST/fixtures/records/nested.c
+build/cc1 --dump-sema Tests/AST/fixtures/records/layout.c
 build/cc1 -fsyntax-only Tests/AST/fixtures/records/scopes.c
 ctest --test-dir build -R '^ast_records$' --output-on-failure
 ```
 
-These are frontend checks. Record layout, native field addressing and record
-initializers remain unfinished. Bit-fields, flexible array members and unnamed
+The typed dump reports [target layout](memory.md#target-contract) in bytes
+for complete definitions, including each member's offset. Native field
+addressing and record initializers remain unfinished. Bit-fields, flexible array members and unnamed
 members are diagnosed. A named field can have an anonymous record type.
 
 Function signatures adjust array and function parameters to pointer types.
@@ -75,9 +77,10 @@ integer literal base participate in type selection within the lexer's value rang
 
 `sizeof` checks the operand without array/function decay or a top-level lvalue
 load. Its result has the target's unsigned pointer-sized integer type;
-`SizeofExpr::operandType` retains the inspected type. This stage does not evaluate
-`sizeof` or generate code. An invalid operand is diagnosed even though it is
-unevaluated. Incomplete tentative file-scope arrays become one-element arrays
+`SizeofExpr::operandType` retains the inspected type. Sema checks that the
+object size fits the target's `size_t`. The integer constant evaluator uses the
+same layout for diagnostics and code generation without evaluating the operand.
+Incomplete tentative file-scope arrays become one-element arrays
 at the end of the translation unit unless a later declaration completes them.
 
 ## Integer conversion warnings

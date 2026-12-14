@@ -34,8 +34,8 @@ when needed. An exact character fit may omit the final zero. Integer array brace
 and use typed `tensorium.zero_fill` operations for omitted elements. LLVM lowers
 the latter to memset with a byte count derived from the target layout. General
 aggregate initializers and variable-length arrays are not implemented. Struct
-and union definitions support [frontend checks](sema.md). Native code generation
-still lacks record layout and field access,
+and union definitions support [frontend checks](sema.md) and target layout.
+Native code generation still lacks record storage and field access,
 static local storage, function pointers, general explicit pointer casts,
 volatile or atomic accesses, or protected pointers. File-scope object support is
 described in [global objects](globals.md).
@@ -140,6 +140,21 @@ derives index width and object allocation stride from it. It does not infer the
 target from the machine running the compiler. `sizeof` uses the frontend's
 matching target sizes for the supported object types and does not evaluate its
 operand. Tests cover 32-bit and 64-bit LLVM layouts independently of the host.
+
+The [AST layout calculator](../lib/AST/TypeLayout.cpp) uses the target preset
+to compute size, alignment and byte offsets. Each structure member starts at
+the next address compatible with its alignment. Union members all start at
+offset zero. Both kinds round the final size up to the largest member
+alignment, so an array of records includes each element's trailing padding.
+Pointers use the target pointer size even when the pointee is incomplete.
+The calculator checks array products, member additions and padding against
+the range of the target's `size_t`.
+
+Inspect the layout for the current target with
+`build/cc1 --dump-sema Tests/AST/fixtures/records/layout.c`.
+On macOS AArch64 the `Node` fields start at bytes 0, 4 and 8. Each node
+occupies 16 bytes. The i386 preset assigns the same offsets but a 12-byte
+stride because the pointer occupies four bytes.
 
 The layout requirement also applies to hand-written or previously saved modules
 that contain only standard operations. For example, the current AArch64/macOS

@@ -1,53 +1,11 @@
 #include "cc1/AST/AST.hpp"
+#include "cc1/AST/ConstantExpr.hpp"
 #include "cc1/CodeGen/MLIRGen.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumOps.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumTypes.h"
 #include "tensorium/Support/Builders.h"
 #include "llvm/ADT/SmallVector.h"
-#include <limits>
-#include <optional>
-
-namespace {
-std::optional<uint64_t> objectSize(const Type &type, const TargetInfo &target) {
-  switch (type.kind) {
-  case Type::BOOL:
-  case Type::CHAR:
-  case Type::SCHAR:
-  case Type::UCHAR:
-    return 1;
-  case Type::SHORT:
-  case Type::USHORT:
-    return target.sizeofShort;
-  case Type::INT:
-  case Type::UINT:
-    return target.sizeofInt;
-  case Type::LONG:
-  case Type::ULONG:
-    return target.sizeofLong;
-  case Type::LONGLONG:
-  case Type::ULONGLONG:
-    return target.sizeofLonglong;
-  case Type::FLOAT:
-    return target.sizeofFloat;
-  case Type::DOUBLE:
-    return target.sizeofDouble;
-  case Type::POINTER:
-    return target.sizeofPointer;
-  case Type::ARRAY: {
-    if (!type.elemType || type.arraySize <= 0)
-      return std::nullopt;
-    auto element = objectSize(*type.elemType, target);
-    if (!element ||
-        *element > std::numeric_limits<uint64_t>::max() / type.arraySize)
-      return std::nullopt;
-    return *element * type.arraySize;
-  }
-  default:
-    return std::nullopt;
-  }
-}
-} // namespace
 
 mlir::Value MLIRGen::emitExpr(const Expr &expr) {
   using tensorium::createOp;
@@ -61,20 +19,17 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
     Address address = emitLValue(expr);
     return address ? address.base : mlir::Value{};
   }
-  if (auto *size = dynamic_cast<const SizeofExpr *>(&expr)) {
-    const Type *object = size->ofType ? size->operandType : size->expr->type;
+  if (dynamic_cast<const SizeofExpr *>(&expr)) {
     auto type = lowerType(*expr.type, expr.loc);
-    auto bytes = objectSize(*object, target);
-    if (!type || !bytes ||
-        (target.sizeofPointer < 8 &&
-         *bytes >= (uint64_t{1} << (target.sizeofPointer * 8)))) {
+    auto bytes = evaluateIntegerConstant(expr, target).value;
+    if (!type || !bytes) {
       diag.error(expr.loc,
                  "MLIR sizeof requires a supported complete object type");
       return {};
     }
     return createOp<mlir::arith::ConstantOp>(
                builder, builder.getUnknownLoc(),
-               builder.getIntegerAttr(type, *bytes))
+               builder.getIntegerAttr(type, bytes->bits))
         .getResult();
   }
   if (dynamic_cast<const IndexExpr *>(&expr)) {

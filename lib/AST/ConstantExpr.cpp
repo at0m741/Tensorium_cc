@@ -1,6 +1,7 @@
 #include "cc1/AST/ConstantExpr.hpp"
 #include "cc1/AST/AST.hpp"
 #include "cc1/AST/Type.hpp"
+#include "cc1/AST/TypeLayout.hpp"
 #include "cc1/Basic/TargetInfo.hpp"
 #include <limits>
 
@@ -57,6 +58,12 @@ IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
     return {IntegerConstant{bits & mask(width), width, isUnsigned},
             ConstantEvalError::None};
   };
+  if (auto *size = dynamic_cast<const SizeofExpr *>(&expr)) {
+    if (size->operandType)
+      if (auto layout = getTypeLayout(*size->operandType, target))
+        return result(layout->size);
+    return {{}, ConstantEvalError::Unsupported};
+  }
   if (auto *literal = dynamic_cast<const IntLitExpr *>(&expr))
     return result(static_cast<std::uint64_t>(literal->val));
   if (auto *literal = dynamic_cast<const CharLitExpr *>(&expr))

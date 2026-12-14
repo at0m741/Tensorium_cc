@@ -112,7 +112,7 @@ bool CompilerInstance::execute() {
     return false;
   }
   if (dumpSema)
-    dumpAST(unit, output, 0, true);
+    dumpAST(unit, output, 0, true, &target);
 #ifdef CC1_ENABLE_MLIR
   if (emitMlir) {
     mlir::MLIRContext context;

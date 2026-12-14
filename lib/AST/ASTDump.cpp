@@ -1,6 +1,7 @@
 #include "cc1/AST/ASTDump.hpp"
 #include "cc1/AST/AST.hpp"
 #include "cc1/AST/Type.hpp"
+#include "cc1/AST/TypeLayout.hpp"
 #include <ostream>
 #include <string>
 
@@ -65,9 +66,9 @@ std::string escapedLiteral(const std::string &value, char quote) {
   result += quote;
   return result;
 }
-} // namespace
 
-void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
+void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
+              const TargetInfo *target, const TypeLayout *parent = nullptr) {
   if (!node)
     return;
 
@@ -81,7 +82,7 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
       out << "[" << (decl->type ? decl->type->str() : "<untyped>") << "] ";
   }
 
-  auto child = [&](const Node *n) { dumpAST(n, out, depth + 1, typed); };
+  auto child = [&](const Node *n) { dumpNode(n, out, depth + 1, typed, target); };
 
   if (auto *tu = dynamic_cast<const TranslationUnit *>(node)) {
     out << "TranslationUnit\n";
@@ -120,7 +121,7 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
       out << std::string((depth + 1) * 2, ' ') << name
           << (value ? "\n" : " <empty>\n");
       if (value)
-        dumpAST(value, out, depth + 2, typed);
+        dumpNode(value, out, depth + 2, typed, target);
     };
     clause("Init", stmt->init);
     clause("Condition", stmt->cond);
@@ -230,16 +231,24 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
     child(param->inlineRecord);
 
   } else if (auto *field = dynamic_cast<const FieldDecl *>(node)) {
-    out << "FieldDecl " << field->name << " index=" << field->getIndex()
-        << '\n';
+    out << "FieldDecl " << field->name << " index=" << field->getIndex();
+    if (parent)
+      out << " offset=" << parent->fieldOffsets[field->getIndex()];
+    out << '\n';
     child(field->inlineRecord);
 
   } else if (auto *tag = dynamic_cast<const RecordDecl *>(node)) {
     out << (dynamic_cast<const StructDecl *>(tag) ? "StructDecl "
                                                   : "UnionDecl ")
-        << (tag->name.empty() ? "<anonymous>" : tag->name) << '\n';
+        << (tag->name.empty() ? "<anonymous>" : tag->name);
+    std::optional<TypeLayout> layout;
+    if (typed && target && tag->hasBody() && tag->type)
+      layout = getTypeLayout(*tag->type, *target);
+    if (layout)
+      out << " size=" << layout->size << " align=" << layout->alignment;
+    out << '\n';
     for (auto *field : tag->declaredFields())
-      child(field);
+      dumpNode(field, out, depth + 1, typed, target, layout ? &*layout : nullptr);
 
   } else if (auto *tag = dynamic_cast<const EnumDecl *>(node)) {
     out << "EnumDecl " << tag->name << '\n';
@@ -247,4 +256,10 @@ void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed) {
   } else {
     out << "UnsupportedNode\n";
   }
+}
+} // namespace
+
+void dumpAST(const Node *node, std::ostream &out, unsigned depth, bool typed,
+             const TargetInfo *target) {
+  dumpNode(node, out, depth, typed, target);
 }

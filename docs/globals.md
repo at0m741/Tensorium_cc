@@ -159,12 +159,15 @@ existing unit zero initializer. LLVM globals preserve this typed data. Scalar
 brace initializers and single braces around character-array strings are also
 supported. See the [initializer guide](../Tests/CodeGen/Initializers/README.md).
 
+Integer globals and integer array elements can use `sizeof` on complete
+fixed-size objects, including structures and unions. The [record size
+fixture](../Tests/CodeGen/Globals/valid/record_sizeof.c) checks both forms.
+
 ## Remaining work
 
 Complete C99 static-initializer legality checking in Sema is still missing.
 The current evaluator is called by CodeGen, so semantic-only checking can accept
-an initializer that emission rejects. Unsupported cases include `sizeof` in
-static initializers, floating initializers,
+an initializer that emission rejects. Unsupported cases include floating initializers,
 general aggregate/designated initializers, volatile accesses and static local storage.
 The native driver compiles and links multiple translation units; each frontend
 invocation handles one translation unit.

@@ -98,8 +98,6 @@ struct Type {
 
   bool isComplete() const;
 
-  int sizeOf(const TargetInfo &ti) const;
-  int alignOf(const TargetInfo &ti) const;
   std::string llvmRepr(const TargetInfo &ti) const;
   std::string str() const;
 };

@@ -68,6 +68,7 @@ void LocalStorageAnalysis::visitNode(const Node *node) {
     visitNode(stmt->body);
   } else if (!dynamic_cast<const BreakStmt *>(node) &&
              !dynamic_cast<const ContinueStmt *>(node) &&
+             !dynamic_cast<const RecordDecl *>(node) &&
              !dynamic_cast<const TypedefDecl *>(node)) {
     // A new or unsupported node may contain writes or address-taking.
     conservative = true;

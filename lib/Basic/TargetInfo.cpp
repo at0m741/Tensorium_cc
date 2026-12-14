@@ -5,8 +5,9 @@ TargetInfo TargetInfo::i386() {
   T.arch = TargetInfo::I386;
   T.sizeofLong = 4;
   T.sizeofPointer = 4;
+  T.sizeofLongDouble = 12;
   T.maxAlign = 4;
-  T.datalayout = "e-m:e-p:32:32-i64:64-f80:32-n8:16:32-S32";
+  T.datalayout = "e-m:e-p:32:32-i64:32:64-f64:32:64-f80:32-n8:16:32-S32";
   T.triple = "i386-pc-linux-gnu";
   return T;
 }
@@ -14,6 +15,7 @@ TargetInfo TargetInfo::i386() {
 TargetInfo TargetInfo::x86_64() {
   TargetInfo T;
   T.arch = TargetInfo::X86_64;
+  T.sizeofLongDouble = 16;
   T.sizeofLong = 8;
   T.sizeofPointer = 8;
   T.maxAlign = 16;
