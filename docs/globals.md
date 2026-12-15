@@ -92,6 +92,14 @@ Subsequent indices select array elements. Symbol verification checks each
 index, intermediate bounds and the final pointee type. Symbol renaming preserves
 both the referenced symbol and its path.
 
+An explicit object pointer cast can change the final pointee type. For example,
+`(unsigned char *)&words[1] + 1` for an array of 32-bit integers becomes
+`#tensorium.global_address<@words[0, 1] as i8 bytes 1>`. The original path
+selects the second integer. The byte displacement selects its second byte.
+CC1 checks each offset against the original bounds. LLVM lowering checks that
+the residual byte displacement fits inside the selected object and emits an
+additional byte GEP only when needed.
+
 LLVM lowering uses the referenced object's converted type and emits a typed
 `llvm.getelementptr` in the initializer region. Index constants use the data
 layout's GEP index width, which may differ from its pointer width. An index that

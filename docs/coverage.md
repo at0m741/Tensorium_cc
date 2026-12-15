@@ -66,7 +66,7 @@ initialization and ABI coverage still block many small programs.
 | Unary `+`, `-`, `~`, `!` | Partial | Integer unary arithmetic and integer/pointer logical not are generated. General floating cases are missing. |
 | `&&`, `\|\|`, `?:`, comma expressions | Supported subset | Logical/conditional branches evaluate lazily with SSA block arguments; logical values normalize to C `int` 0/1. Conditional integer, object-pointer and void results are supported. Comma evaluates left then right, including discarded void expressions. Floating operands remain limited. |
 | Implicit conversions | Partial | Integral, lvalue-read, array-decay and supported pointer/null conversions exist. Floating and default-argument-promotion paths are incomplete in CodeGen. |
-| Explicit casts | Supported subset | Covers discarded `(void)` expressions, integer casts, null pointers and compatible object pointer conversions. General pointer and floating conversions remain incomplete. |
+| Explicit casts | Supported subset | Covers discarded `(void)` expressions, integer casts, null pointers and casts between supported object pointer types. General integer/pointer and floating conversions remain incomplete. |
 | `sizeof` | Supported subset | Target-sized results for complete scalars, fixed arrays, structures and unions, including integer global initializers. Operands are unevaluated. VLAs remain unsupported. |
 | General constant expressions | Missing complete evaluator | A shared AST evaluator handles typed integer operators and lazy logical/conditional evaluation for globals, with target-width overflow, division-by-zero and shift checks. Full C99 legality checks, null-pointer constant recognition and computed bounds remain unfinished. |
 
@@ -111,7 +111,7 @@ Primary sources:
 | Pointer variables and nested pointers | Supported subset | Includes address-taking, rebinding and pointer-valued storage. |
 | Fixed-size arrays and indexing | Supported subset | Includes multidimensional arrays, arrays of pointers and pointers to array rows. Explicit bounds must be positive integer literals after preprocessing. An omitted bound can be inferred from a character-array string initializer or a supported brace list. |
 | Pointer arithmetic and differences | Supported subset | Includes integer offsets, pointer `+=`/`-=`, element differences, nulls and supported comparisons. Normal C validity requirements still apply. |
-| `void *` and general pointer casts | Supported subset | Object pointers convert to/from void pointers using a typed dialect cast, including storage, globals and native calls. Void dereferences/arithmetic, qualifier drops and general explicit casts remain unsupported. |
+| `void *` and object pointer casts | Supported subset | Explicit casts support pointee changes and qualifier removal, including symbolic global addresses. Implicit qualifier drops, void dereferences and void arithmetic are rejected. Function pointer conversions and volatile accesses remain unsupported in CodeGen. |
 | Read-only parameter SSA bindings | Supported | Parameters that are neither written nor addressed remain entry arguments across CFG control flow. |
 | Initialized local SSA bindings | Supported subset | Non-volatile, unmodified, non-addressed scalar locals can use initializer values directly. Evaluated self-references retain a memory fallback. |
 | Mutable, addressed or uninitialized locals | Supported subset | Retain memory storage. An uninitialized local receives no implicit store. |

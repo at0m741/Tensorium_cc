@@ -18,6 +18,9 @@ struct AddressConstant {
   // Typed GEP path: object offset, then one index per array dimension.
   // An empty path denotes the start of the complete object.
   std::vector<std::int64_t> indices;
+  bool explicitPointerCast = false;
+  // Residual displacement within the last element of the typed path.
+  std::int64_t byteOffset = 0;
 
   const VarDecl *getObject() const {
     auto *object = std::get_if<const VarDecl *>(&base);

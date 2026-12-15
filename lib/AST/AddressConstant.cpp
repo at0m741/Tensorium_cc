@@ -2,6 +2,7 @@
 #include "cc1/AST/AST.hpp"
 #include "cc1/AST/ConstantExpr.hpp"
 #include "cc1/AST/Type.hpp"
+#include "cc1/AST/TypeLayout.hpp"
 #include <limits>
 #include <utility>
 
@@ -34,7 +35,8 @@ private:
     return {};
   }
 
-  std::optional<State> offset(State state, const Expr &expr, bool subtract) {
+  std::optional<State> offset(State state, const Type &element,
+                              const Expr &expr, bool subtract) {
     auto constant = evaluateIntegerConstant(expr, target);
     if (!constant.value)
       return fail(expr, AddressConstantError::InvalidOffset);
@@ -52,12 +54,37 @@ private:
         return fail(expr, AddressConstantError::OutOfBounds);
       displacement = static_cast<std::int64_t>(value.bits);
     }
+    // Keep the symbolic path in units of the original array. After a cast
+    // the C offset uses the new pointee's stride, possibly just one byte.
+    if (state.address.explicitPointerCast) {
+      auto original = getTypeLayout(*state.address.pointeeType, target);
+      auto view = getTypeLayout(element, target);
+      constexpr auto limit = std::numeric_limits<std::int64_t>::max();
+      if (!original || !view || !original->size || original->size > limit ||
+          view->size > limit)
+        return fail(expr, AddressConstantError::InvalidOffset);
+      auto stride = static_cast<std::int64_t>(original->size);
+      std::int64_t bytes;
+      if (__builtin_mul_overflow(
+              displacement, static_cast<std::int64_t>(view->size), &bytes) ||
+          (subtract && __builtin_sub_overflow(0, bytes, &bytes)) ||
+          __builtin_add_overflow(bytes, state.address.byteOffset, &bytes))
+        return fail(expr, AddressConstantError::OutOfBounds);
+      displacement = bytes / stride;
+      state.address.byteOffset = bytes % stride;
+      if (state.address.byteOffset < 0) {
+        state.address.byteOffset += stride;
+        --displacement;
+      }
+      subtract = false;
+    }
     std::int64_t position;
     bool overflow =
         subtract
             ? __builtin_sub_overflow(state.position, displacement, &position)
             : __builtin_add_overflow(state.position, displacement, &position);
-    if (overflow || position < 0 || position > state.extent)
+    if (overflow || position < 0 || position > state.extent ||
+        (position == state.extent && state.address.byteOffset))
       return fail(expr, AddressConstantError::OutOfBounds);
     state.position = position;
     if (state.address.indices.empty())
@@ -81,7 +108,9 @@ private:
       if (base->type->isIntegral())
         std::swap(base, integer);
       auto state = pointer(*base);
-      return state ? offset(std::move(*state), *integer, false) : std::nullopt;
+      return state ? offset(std::move(*state), *base->type->pointee, *integer,
+                            false)
+                   : std::nullopt;
     }
     if (auto *unary = dynamic_cast<const UnaryExpr *>(&expr))
       if (unary->op == UnaryOp::DEREF)
@@ -93,6 +122,14 @@ private:
     if (auto *list = dynamic_cast<const InitListExpr *>(&expr))
       if (list->elements.size() == 1)
         return pointer(*list->elements.front());
+    if (auto *cast = dynamic_cast<const CastExpr *>(&expr)) {
+      if (!cast->type->isPointer() || !cast->operand->type->isPointer())
+        return fail(expr, AddressConstantError::NotConstant);
+      auto state = pointer(*cast->operand);
+      if (state)
+        state->address.explicitPointerCast = true;
+      return state;
+    }
     if (auto *cast = dynamic_cast<const ImplicitCastExpr *>(&expr)) {
       if (cast->kind == ImplicitCastKind::Pointer)
         return pointer(*cast->operand);
@@ -104,6 +141,7 @@ private:
         // A one-past address can be formed, but cannot be used to access an
         // inner array. This also prevents flattening across row boundaries.
         if (!array->isArray() || array->arraySize <= 0 ||
+            state->address.byteOffset ||
             state->position == state->extent)
           return fail(expr, AddressConstantError::OutOfBounds);
         if (state->address.indices.empty())
@@ -127,7 +165,7 @@ private:
         if (!base->type->isPointer() || !integer->type->isIntegral())
           return fail(expr, AddressConstantError::NotConstant);
         auto state = pointer(*base);
-        return state ? offset(std::move(*state), *integer,
+        return state ? offset(std::move(*state), *base->type->pointee, *integer,
                               binary->op == BinaryOp::SUB)
                      : std::nullopt;
       }

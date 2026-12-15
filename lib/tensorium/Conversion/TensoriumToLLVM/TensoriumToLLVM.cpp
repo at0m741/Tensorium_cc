@@ -11,6 +11,7 @@
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
 #include "mlir/Pass/PassRegistry.h"
+#include "mlir/Target/LLVMIR/TypeToLLVM.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumDialect.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumOps.h"
 #include "tensorium/Support/Builders.h"
@@ -128,7 +129,7 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
           value = *initial;
       }
       Type rootType;
-      if (address && !address.getIndices().empty()) {
+      if (address && (!address.getIndices().empty() || address.getByteOffset())) {
         auto *symbol =
             SymbolTable::lookupNearestSymbolFrom(op, address.getGlobal());
         if (auto object = dyn_cast_or_null<tensorium::GlobalOp>(symbol))
@@ -145,6 +146,21 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
                    .isSignedIntN(cast<IntegerType>(indexType).getWidth()))
             return op.emitOpError("global address index is not representable "
                                   "in the target GEP index width");
+        if (auto bytes = address.getByteOffset()) {
+          Type selected = rootType;
+          for (size_t i = 1; i < address.getIndices().size(); ++i)
+            selected = cast<LLVM::LLVMArrayType>(selected).getElementType();
+          llvm::LLVMContext context;
+          LLVM::TypeToLLVMIRTranslator translator(context);
+          auto size = static_cast<const LLVMTypeConverter *>(converter)
+                          ->getDataLayout()
+                          .getTypeAllocSize(translator.translateType(selected));
+          if (static_cast<uint64_t>(bytes) >= size.getFixedValue() ||
+              !llvm::APInt(64, bytes).isSignedIntN(
+                  cast<IntegerType>(indexType).getWidth()))
+            return op.emitOpError("byte offset outside the selected object "
+                                  "or target GEP index range");
+        }
       }
       auto global = createOp<LLVM::GlobalOp>(
           rewriter, loc, type, op.getConstant(),
@@ -162,7 +178,7 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
                                                   address.getGlobal())
                           .getResult()
                     : createOp<LLVM::ZeroOp>(rewriter, loc, type).getResult();
-        if (rootType) {
+        if (rootType && !address.getIndices().empty()) {
           auto indexType =
               static_cast<const LLVMTypeConverter *>(converter)->getIndexType();
           SmallVector<LLVM::GEPArg> indices;
@@ -175,6 +191,18 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
           initial = createOp<LLVM::GEPOp>(rewriter, loc, type, rootType,
                                           initial, indices)
                         .getResult();
+        }
+        if (address && address.getByteOffset()) {
+          auto indexType =
+              static_cast<const LLVMTypeConverter *>(converter)->getIndexType();
+          auto bytes = createOp<LLVM::ConstantOp>(
+              rewriter, loc, indexType,
+              rewriter.getIntegerAttr(indexType, address.getByteOffset()));
+          SmallVector<LLVM::GEPArg> indices{bytes.getResult()};
+          initial =
+              createOp<LLVM::GEPOp>(rewriter, loc, type, rewriter.getI8Type(),
+                                    initial, indices)
+                  .getResult();
         }
         createOp<LLVM::ReturnOp>(rewriter, loc, initial);
       }

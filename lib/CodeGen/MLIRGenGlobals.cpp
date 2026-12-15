@@ -72,8 +72,10 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
           return mlir::failure();
         auto destination =
             mlir::cast<tensorium::PtrType>(type).getPointeeType();
-        if (destination != pointee &&
-            !mlir::isa<tensorium::VoidType>(destination)) {
+        bool needsCast = constant.byteOffset ||
+                         (destination != pointee &&
+                          !mlir::isa<tensorium::VoidType>(destination));
+        if (needsCast && !constant.explicitPointerCast) {
           diag.error(
               var.init->loc,
               "global address initializer requires matching object types");
@@ -97,8 +99,9 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
                      "unresolved object in global address initializer");
           return mlir::failure();
         }
-        initial = tensorium::GlobalAddressAttr::get(builder.getContext(),
-                                                    symbol, constant.indices);
+        initial = tensorium::GlobalAddressAttr::get(
+            builder.getContext(), symbol, constant.indices,
+            needsCast ? destination : mlir::Type{}, constant.byteOffset);
       } else if (!var.type->isIntegral()) {
         diag.error(
             var.loc,

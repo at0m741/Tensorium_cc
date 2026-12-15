@@ -393,10 +393,16 @@ Type *Sema::analyzeExpr(Expr *&expr) {
         literal->spelling = std::to_string(*offset);
         expr = literal;
       }
-    } else if (result->isPointer() && operand->isPointer() &&
-               pointerConvertible(result, operand)) {
-      expr = c->operand;
-      cast(expr, result, ImplicitCastKind::Pointer);
+    } else if (result->isPointer() && operand->isPointer()) {
+      // Keep explicit pointer casts in the typed AST. Unlike assignments,
+      // these can remove qualifiers and change the type of the pointee.
+      if (result->pointee->isFunction() != operand->pointee->isFunction())
+        return fail(c->loc, "cannot cast between function and object pointers");
+      if (auto *source = dynamic_cast<ImplicitCastExpr *>(c->operand);
+          source && source->kind == ImplicitCastKind::NullToPointer) {
+        expr = source->operand;
+        cast(expr, result, ImplicitCastKind::NullToPointer);
+      }
     }
   } else
     return fail(expr->loc, "unsupported expression in semantic analysis");

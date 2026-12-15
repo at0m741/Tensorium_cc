@@ -17,6 +17,13 @@ if("${OUTPUT}" MATCHES "tensorium\\.|!tensorium|unrealized_conversion_cast" OR
    NOT "${OUTPUT}" MATCHES "llvm.func" OR NOT "${DIAGNOSTIC}" STREQUAL "")
   message(FATAL_ERROR "Conversion did not produce clean LLVM IR:\n${OUTPUT}\n${DIAGNOSTIC}")
 endif()
+if(SOURCE MATCHES "pointer_reinterpret\\.mlir$")
+  if(OUTPUT MATCHES "llvm\\.(ptrtoint|inttoptr|bitcast|load|store)" OR
+     NOT OUTPUT MATCHES "llvm.getelementptr" OR
+     NOT OUTPUT MATCHES "llvm.return %arg0")
+    message(FATAL_ERROR "Pointer reinterpretation changed the address:\n${OUTPUT}")
+  endif()
+endif()
 if(SOURCE MATCHES "record(32|64)\\.mlir$")
   string(REGEX MATCHALL "llvm.getelementptr" GEPS "${OUTPUT}")
   list(LENGTH GEPS COUNT)

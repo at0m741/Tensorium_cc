@@ -77,6 +77,13 @@ explicit capacity and permits omitting only the final zero on an exact fit.
 Compatible declarations share completed bounds; typedef types remain unchanged. Numeric suffixes and
 integer literal base participate in type selection within the lexer's value range.
 
+Explicit object pointer casts retain a `CastExpr` in the typed AST. They can
+change the pointee type or remove qualifiers. A cast such as `(char *)s` is
+valid for a `const char *s`, but writing through the result is only valid if
+the underlying object is writable. The programmer must also respect alignment,
+lifetime and aliasing rules. Implicit conversions retain their qualifier and
+compatibility checks.
+
 `sizeof` checks the operand without array/function decay or a top-level lvalue
 load. Its result has the target's unsigned pointer-sized integer type;
 `SizeofExpr::operandType` retains the inspected type. Sema checks that the
@@ -217,16 +224,16 @@ Automatic local declarations and scalar initializers are parsed and checked,
 including declaration visibility, nested scopes, typedef shadowing and initializer
 conversions. File-scope initializer expressions are parsed and type-checked as
 described above. Their constant-expression rules remain in progress. Multiple
-declarators outside field lists, explicit cast syntax, additional control-flow
+declarators outside field lists, additional control-flow
 syntax (`do`, `switch`, `goto`) and enum definitions remain unsupported. Full
 constant-expression checking and evaluation remain future semantic work.
 Sema rejects unsupported statements and member access on incomplete records.
 
 Only literal array bounds are supported; VLAs and computed bounds are diagnosed.
 Null-pointer constants currently cover integer literal zero and its unary `+`/`-`
-forms, rather than all integer constant expressions. The lexer stores integers
-in signed `long long`, so larger unsigned literals are rejected before Sema;
-floating values, including long-double literals, still use double precision.
+forms and conversions to `void *`. General integer constant expressions need
+further work. The lexer stores integer magnitudes in `unsigned long long`.
+Floating values, including long-double literals, still use double precision.
 Full declaration-specifier validation, old-style function definitions, nested
 prototype tag scopes and complete C99 conformance remain future work. There is
 no analysis of missing returns on execution paths or unreachable code yet.

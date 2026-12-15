@@ -19,17 +19,19 @@ void tensorium::TensoriumDialect::registerAttributes() {
 mlir::FailureOr<mlir::Type>
 tensorium::GlobalAddressAttr::getPointeeType(mlir::Type root) const {
   auto indices = getIndices();
+  if (getByteOffset() < 0 || (getByteOffset() && !getCastType()))
+    return mlir::failure();
   if (indices.empty())
     return root;
   if (indices.front() < 0 || indices.front() > 1 ||
-      (indices.front() == 1 && indices.size() > 1))
+      (indices.front() == 1 && (indices.size() > 1 || getByteOffset())))
     return mlir::failure();
   for (size_t i = 1; i < indices.size(); ++i) {
     auto array = mlir::dyn_cast<ArrayType>(root);
     if (!array || indices[i] < 0 ||
         static_cast<uint64_t>(indices[i]) > array.getSize() ||
         (static_cast<uint64_t>(indices[i]) == array.getSize() &&
-         i + 1 < indices.size()))
+         (i + 1 < indices.size() || getByteOffset())))
       return mlir::failure();
     root = array.getElementType();
   }

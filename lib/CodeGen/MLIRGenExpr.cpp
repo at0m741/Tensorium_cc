@@ -7,6 +7,31 @@
 #include "tensorium/Support/Builders.h"
 #include "llvm/ADT/SmallVector.h"
 
+mlir::Value MLIRGen::emitPointerConversion(const Expr &operand, const Type &to,
+                                           SourceLoc loc, bool explicitCast) {
+  auto value = emitExpr(operand);
+  if (!value)
+    return {};
+  auto destination = lowerType(to, loc);
+  if (!destination)
+    return {};
+  auto from = mlir::dyn_cast<tensorium::PtrType>(value.getType());
+  auto targetType = mlir::dyn_cast<tensorium::PtrType>(destination);
+  if (!from || !targetType) {
+    diag.error(loc, "MLIR pointer conversion requires object pointers");
+    return {};
+  }
+  // C qualifiers and integer signedness do not change the MLIR type.
+  if (from == targetType)
+    return value;
+  bool reinterpret =
+      explicitCast && !mlir::isa<tensorium::VoidType>(from.getPointeeType()) &&
+      !mlir::isa<tensorium::VoidType>(targetType.getPointeeType());
+  return tensorium::createOp<tensorium::PtrCastOp>(
+             builder, builder.getUnknownLoc(), destination, value, reinterpret)
+      .getResult();
+}
+
 mlir::Value MLIRGen::emitExpr(const Expr &expr) {
   using tensorium::createOp;
   if (auto *list = dynamic_cast<const InitListExpr *>(&expr)) {
@@ -145,6 +170,16 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
     }
   }
 
+  if (auto *cast = dynamic_cast<const CastExpr *>(&expr)) {
+    if (cast->type->isPointer() && cast->operand->type->isPointer())
+      return emitPointerConversion(*cast->operand, *cast->type, cast->loc,
+                                   true);
+    if (cast->type->isPointer() || cast->operand->type->isPointer()) {
+      diag.error(cast->loc, "MLIR generation does not support non-null "
+                            "integer/pointer casts yet");
+      return {};
+    }
+  }
   if (auto *cast = dynamic_cast<const ImplicitCastExpr *>(&expr)) {
     if (!cast->operand || !cast->operand->type || !cast->type) {
       diag.error(cast->loc, "untyped implicit conversion in MLIR generation");
@@ -170,27 +205,8 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
                   : mlir::Value{};
     }
 
-    if (cast->kind == ImplicitCastKind::Pointer) {
-      mlir::Value value = emitExpr(*cast->operand);
-      if (!value)
-        return {};
-
-      mlir::Type destination = lowerType(*cast->type, cast->loc);
-      if (!destination)
-        return {};
-
-      if (!mlir::isa<tensorium::PtrType>(value.getType()) ||
-          !mlir::isa<tensorium::PtrType>(destination)) {
-        diag.error(cast->loc,
-                   "MLIR pointer conversion requires object pointers");
-        return {};
-      }
-      if (value.getType() == destination)
-        return value;
-      return createOp<tensorium::PtrCastOp>(builder, builder.getUnknownLoc(),
-                                            destination, value)
-          .getResult();
-    }
+    if (cast->kind == ImplicitCastKind::Pointer)
+      return emitPointerConversion(*cast->operand, *cast->type, cast->loc, false);
     if ((cast->kind == ImplicitCastKind::Arithmetic ||
          cast->kind == ImplicitCastKind::DefaultArgumentPromotion) &&
         cast->operand->type->isIntegral() && cast->type->isIntegral()) {

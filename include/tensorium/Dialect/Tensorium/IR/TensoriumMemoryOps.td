@@ -85,14 +85,14 @@ def Tensorium_StoreOp : Tensorium_Op<"store", [
 }
 
 def Tensorium_PtrCastOp : Tensorium_Op<"ptr_cast", [Pure]> {
-  let summary = "Convert between typed object pointers and void pointers";
+  let summary = "Convert object pointers without changing the address";
   let description = [{
-    Preserves the address and performs no memory access. The pointer types must
-    be identical, or one pointee must be void. Both use the same native address
-    space and pointer representation. The caller remains responsible for object
-    lifetime, alignment and valid access through a recovered typed pointer.
+    The reinterpret flag permits different non-void pointees for an explicit
+    object pointer cast. Otherwise the pointer types must be identical or one
+    pointee must be void. The address space and native representation stay
+    unchanged. The caller remains responsible for lifetime and alignment.
   }];
-  let arguments = (ins Tensorium_PtrType:$source);
+  let arguments = (ins Tensorium_PtrType:$source, UnitAttr:$reinterpret);
   let results = (outs Tensorium_PtrType:$result);
   let assemblyFormat = "$source attr-dict `:` type($source) `->` type($result)";
   let hasVerifier = 1;

@@ -23,6 +23,10 @@ storage, globals and qualifier-preserving conversions. `void_pointer_external.c`
 and its native helper test both directions of calls and full-width integer
 results. `integer_returns.c` covers the supported signed/unsigned return types.
 
+`pointer_casts.c` exercises character and byte search functions, explicit
+qualifier removal, indexing through byte pointers, evaluation of a post-increment
+once, typed null pointers and round trips through record and nested pointers.
+
 `invalid/` retains void-pointer arithmetic/dereference, qualifier-discarding
 conversions, narrow integer returns awaiting ABI attributes, volatile accesses
 and writes through `const`. Previous restrictions on pointer-valued storage

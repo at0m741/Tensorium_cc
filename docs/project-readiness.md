@@ -54,7 +54,9 @@ Check empty input, a missing file and a normal run.
 
 - [ ] Parse multiple declarators such as `int a = 0, *p = &a;` at file and
   block scope. Preserve the visibility and initializer order of each name.
-- [ ] Extend explicit casts and `_Bool` conversions, implement `inline` and
+- [x] Support explicit [object pointer casts](../Tests/CodeGen/Memory/valid/pointer_casts.c)
+  and [global address casts](../Tests/CodeGen/Globals/valid/address_cast.c).
+- [ ] Extend integer/pointer and `_Bool` conversions, implement `inline` and
   validate `restrict` contracts. Check linkage across translation units.
 - [ ] Support enum definitions and integer constant expressions in array
   bounds and case labels. Check overflow, duplicates and invalid expressions.

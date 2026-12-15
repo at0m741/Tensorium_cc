@@ -21,7 +21,7 @@ function(cc1_add_global_program fixture)
   endif()
 endfunction()
 foreach(FIXTURE IN ITEMS integer_initializer declarations constant_expressions record_sizeof zero_storage
-                         address_initializer address_objects address_offset
+                         address_initializer address_objects address_offset address_cast
                          array_addresses multidimensional_addresses)
   cc1_add_global_program(${FIXTURE})
 endforeach()
@@ -43,6 +43,7 @@ cc1_reject_global(nonconstant "supported integer constant expression")
 cc1_reject_global(overflow32 "signed overflow in global initializer")
 cc1_reject_global(overflow64 "signed overflow in global initializer")
 cc1_reject_global(address_type "initializer")
+cc1_reject_global(address_cast_bounds "outside the object or array bounds")
 cc1_reject_global(address_const_discard "initializer")
 cc1_reject_global(pointer_load_initializer "requires a global object address")
 foreach(FIXTURE IN ITEMS array_before_start array_after_end array_intermediate

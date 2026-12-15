@@ -45,9 +45,11 @@ mlir::LogicalResult tensorium::ZeroFillOp::verify() {
 mlir::LogicalResult tensorium::PtrCastOp::verify() {
   auto from = getSource().getType().getPointeeType();
   auto to = getResult().getType().getPointeeType();
-  if (from != to && !mlir::isa<VoidType>(from) && !mlir::isa<VoidType>(to))
+  if (!getReinterpret() && from != to && !mlir::isa<VoidType>(from) &&
+      !mlir::isa<VoidType>(to))
     return emitOpError(
-        "requires identical pointees or a void pointer endpoint");
+        "requires identical pointees or a void pointer endpoint without "
+        "reinterpret");
   return mlir::success();
 }
 
@@ -138,6 +140,11 @@ tensorium::GlobalOp::verifySymbolUses(mlir::SymbolTableCollection &symbols) {
   if (mlir::failed(pointee))
     return emitOpError(
         "address initializer has an invalid or out-of-bounds array path");
+  if (auto castType = address.getCastType()) {
+    if (!pointer || castType != pointer.getPointeeType())
+      return emitOpError("address cast type must match the destination pointee");
+    return mlir::success();
+  }
   if (!pointer || (pointer.getPointeeType() != *pointee &&
                    !mlir::isa<VoidType>(pointer.getPointeeType())))
     return emitOpError("address initializer pointee type does not match the "

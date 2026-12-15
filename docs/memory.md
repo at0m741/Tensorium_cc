@@ -21,7 +21,8 @@ memory uses the `tensorium_to_llvm` library and the
   complete objects. Compound assignments evaluate their address once, compute
   in the promoted type and convert the stored/result value back to the object type.
 - Ordinary native pointer parameters and results at external function calls,
-  including object-pointer conversions to/from `void *`.
+  including object-pointer conversions to/from `void *` and explicit casts
+  between supported object pointer types.
 - Native `int`, unsigned int, long, unsigned long, long long and unsigned long
   long function results. Narrow integer return ABI extensions remain unfinished.
 
@@ -37,7 +38,7 @@ and use typed `tensorium.zero_fill` operations for omitted elements. LLVM lowers
 the latter to memset with a byte count derived from the target layout. General
 aggregate initializers and variable-length arrays are not implemented.
 Native code generation still lacks by-value record arguments and results,
-static local storage, function pointers, general explicit pointer casts,
+static local storage, function pointers, general integer/pointer casts,
 volatile or atomic accesses and protected pointers. File-scope object support is
 described in [global objects](globals.md).
 This milestone does not claim complete C memory support.
@@ -114,7 +115,16 @@ before emitting offsets. The lowering does not add LLVM `inbounds` promises.
 `!tensorium.ptr<!tensorium.void>`. It has no allocation stride and cannot be a
 standalone stored/loaded object or array element. `tensorium.ptr_cast` preserves
 the address between identical pointer types or when one endpoint is a void
-pointer. LLVM lowering erases this conversion because both pointers share the
+pointer. An explicit conversion between distinct object types uses the
+`reinterpret` flag. For example, the following cast makes subsequent offsets
+count bytes.
+
+```mlir
+%bytes = tensorium.ptr_cast %word {reinterpret} : <i32> -> <i8>
+```
+
+Changing only C qualifiers or integer signedness can reuse the same SSA value.
+LLVM lowering erases the pointer cast because both pointers share the
 opaque native representation. Pointer-valued objects containing void pointers
 remain complete objects and support ordinary storage. The scalar MemRef
 compatibility path still rejects opaque pointees.
