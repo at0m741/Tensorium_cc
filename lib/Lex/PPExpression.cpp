@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <string>
 
 namespace {
 struct Value {
@@ -81,6 +82,11 @@ private:
       size_t end = 0;
       const uint64_t value = std::stoull(token.text, &end, 0);
       std::string suffix = token.text.substr(end);
+      if (suffix.find("lL") != std::string::npos ||
+          suffix.find("Ll") != std::string::npos) {
+        error("invalid long long suffix in £if expression");
+        return {};
+      }
       for (auto &ch : suffix)
         if (ch >= 'A' && ch <= 'Z')
           ch += 'a' - 'A';
