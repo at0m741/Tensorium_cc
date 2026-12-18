@@ -45,13 +45,14 @@ private:
   void error(const SourceLoc &loc, const std::string &msg);
   void syncToNextDecl();
 
-  Decl *parseDecl(bool global = true);
+  std::vector<Decl *> parseDecl(bool global = true);
   bool parseSystemAttributes(const std::string &name = {});
   FuncDecl *parseFuncDecl(Type *retType, const std::string &name,
                           SourceLoc &loc);
   VarDecl *parseVarDecl(Type *baseType, const std::string &name, SourceLoc &loc,
                         bool global);
-
+  Decl *parseSingleDeclarator(Type *base, StorageClass sc, RecordDecl *body,
+                              bool global, bool first);
   Type *parseSuffix(Type *base);
   void replacePlaceholder(Type *node, Type *placeholder, Type *replacement);
   Type *parseTypeSpec();

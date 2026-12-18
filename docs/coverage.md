@@ -80,7 +80,8 @@ Primary sources:
 
 | Feature | Frontend | MLIR generation and remaining limits |
 | --- | --- | --- |
-| Automatic declarations and scalar initializers | Supported subset | Includes nested blocks, declaration identity and shadowing. Character arrays can initialize from narrow strings, and integer arrays from brace lists, with inferred or explicit bounds. Multiple declarators such as `int a, b;` are not parsed. |
+| Automatic declarations and scalar initializers | Supported subset | Includes nested blocks, declaration identity and shadowing. Character arrays can initialize from narrow strings, and integer arrays from brace lists, with inferred or explicit bounds. |
+| Multiple declarators | Supported subset | File, block and `for` declarations preserve source order. Each declarator can have its own pointer or array type and initializer, as in `int a = 0, *p = &a;`. |
 | `typedef` and basic qualifiers | Supported subset | Typedef resolution and `const` checks exist. `volatile` memory generation is rejected; pointer declarators accept `restrict` without enforcing aliasing contracts. |
 | Function prototypes, definitions and recursion | Supported subset | Direct calls and function symbol canonicalization exist. Prototype and definition binding is covered by regression tests. |
 | Function results | Supported subset | CodeGen accepts `int`/`unsigned int`, `long`/`unsigned long`, `long long`/`unsigned long long`, `void` and supported pointer results. Narrow integer result ABI attributes and floating results remain missing. |

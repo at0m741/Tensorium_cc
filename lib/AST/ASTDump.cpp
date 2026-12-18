@@ -123,7 +123,10 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
       if (value)
         dumpNode(value, out, depth + 2, typed, target);
     };
-    clause("Init", stmt->init);
+    out << std::string((depth + 1) * 2, ' ') << "Init"
+        << (stmt->init.empty() ? " <empty>\n" : "\n");
+    for (auto *init : stmt->init)
+      dumpNode(init, out, depth + 2, typed, target);
     clause("Condition", stmt->cond);
     clause("Increment", stmt->incr);
     clause("Body", stmt->body);

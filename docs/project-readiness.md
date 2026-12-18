@@ -52,8 +52,9 @@ Check empty input, a missing file and a normal run.
 
 ## P1 — Compile common source patterns
 
-- [ ] Parse multiple declarators such as `int a = 0, *p = &a;` at file and
-  block scope. Preserve the visibility and initializer order of each name.
+- [x] Parse [multiple declarators](../Tests/CodeGen/Memory/valid/multiple_declarators.c)
+  at file scope, in blocks and in `for` initializers. Preserve the visibility
+  and initializer order of each name.
 - [x] Support explicit [object pointer casts](../Tests/CodeGen/Memory/valid/pointer_casts.c)
   and [global address casts](../Tests/CodeGen/Globals/valid/address_cast.c).
 - [ ] Extend integer/pointer and `_Bool` conversions, implement `inline` and

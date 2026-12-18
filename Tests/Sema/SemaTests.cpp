@@ -346,8 +346,8 @@ void resolves_for_scope_and_conversions() {
   auto *fn = c.function("f");
   auto *outer = dynamic_cast<VarDecl *>(fn->body->items[0]);
   auto *loop = dynamic_cast<ForStmt *>(fn->body->items[1]);
-  EXPECT(outer && loop);
-  auto *inner = dynamic_cast<VarDecl *>(loop->init);
+  EXPECT(outer && loop && loop->init.size() == 1);
+  auto *inner = dynamic_cast<VarDecl *>(loop->init.front());
   auto *condition = dynamic_cast<BinaryExpr *>(loop->cond);
   EXPECT(inner && condition && condition->type->kind == Type::INT);
   auto *loaded = dynamic_cast<ImplicitCastExpr *>(condition->lhs);

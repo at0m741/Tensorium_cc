@@ -194,7 +194,8 @@ struct DoWhileStmt : Stmt {
 };
 
 struct ForStmt : Stmt {
-  Node *init = nullptr;
+  // Empty, one expression statement, or declarations in source order.
+  std::vector<Node *> init;
   Expr *cond = nullptr;
   Expr *incr = nullptr;
   Stmt *body = nullptr;

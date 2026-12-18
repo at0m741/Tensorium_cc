@@ -184,12 +184,8 @@ mlir::LogicalResult MLIRGen::emitFor(const ForStmt &stmt,
                                      mlir::func::FuncOp function) {
   auto loc = builder.getUnknownLoc();
 
-  if (stmt.init) {
-    CompoundStmt initializer;
-    initializer.items.push_back(stmt.init);
-    if (mlir::failed(emitBlock(initializer, function)))
-      return mlir::failure();
-  }
+  if (mlir::failed(emitItems(stmt.init, function)))
+    return mlir::failure();
   auto parentPoint = builder.saveInsertionPoint();
 
   auto *conditionBlock = builder.createBlock(&function.getBody());

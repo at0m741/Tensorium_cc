@@ -50,7 +50,8 @@ foreach(FIXTURE IN ITEMS address_dereference pointer_aliasing pointer_control_fl
                          pointer_rebinding pointer_arithmetic pointer_array
                          multidimensional_array pointer_null pointer_updates
                          address_dereference2 pointer_compound void_pointer integer_returns
-                         record_members record_heap pointer_casts)
+                         record_members record_heap pointer_casts
+                         multiple_declarators)
   cc1_add_memory_program(${FIXTURE})
 endforeach()
 
@@ -70,3 +71,5 @@ cc1_add_memory_rejection(volatile_pointee "volatile pointees")
 cc1_add_memory_rejection(record_parameter "passing records by value")
 cc1_add_memory_rejection(record_volatile "volatile fields")
 cc1_add_memory_rejection(const_write "assignment requires a modifiable lvalue")
+cc1_add_memory_rejection(for_declarator_scope "use of undeclared identifier 'j'")
+cc1_add_memory_rejection(missing_declarator "expected a declarator")

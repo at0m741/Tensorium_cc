@@ -62,7 +62,8 @@ void LocalStorageAnalysis::visitNode(const Node *node) {
     visitExpr(stmt->cond);
     visitNode(stmt->body);
   } else if (auto *stmt = dynamic_cast<const ForStmt *>(node)) {
-    visitNode(stmt->init);
+    for (auto *init : stmt->init)
+      visitNode(init);
     visitExpr(stmt->cond);
     visitExpr(stmt->incr);
     visitNode(stmt->body);

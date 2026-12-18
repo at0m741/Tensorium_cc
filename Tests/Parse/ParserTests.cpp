@@ -622,14 +622,14 @@ bool parses_for_clauses() {
     auto *fn = findFunction(tu, "f");
     TEST_EXPECT(fn && fn->body->items.size() == 1);
     auto *loop = dynamic_cast<ForStmt *>(fn->body->items[0]);
-    TEST_EXPECT(loop && bool(loop->init) == test.init);
+    TEST_EXPECT(loop && loop->init.size() == (test.init ? 1u : 0u));
     TEST_EXPECT(bool(loop->cond) == test.condition);
     TEST_EXPECT(bool(loop->incr) == test.increment);
-    if (loop->init) {
-      TEST_EXPECT(bool(dynamic_cast<VarDecl *>(loop->init)) ==
+    for (auto *init : loop->init) {
+      TEST_EXPECT(bool(dynamic_cast<VarDecl *>(init)) ==
                   test.declaration);
       if (!test.declaration)
-        TEST_EXPECT(dynamic_cast<ExprStmt *>(loop->init));
+        TEST_EXPECT(dynamic_cast<ExprStmt *>(init));
     }
     auto *body = dynamic_cast<ExprStmt *>(loop->body);
     TEST_EXPECT(body && !body->expr);

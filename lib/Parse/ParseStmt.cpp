@@ -60,12 +60,17 @@ CompoundStmt *Parser::parseCompoundStmt() {
   auto savedTypedefs = _typedefs;
 
   while (!check(TokenKind::R_BRACE) && !_cur.isEof() && !_diag.hasErrors()) {
-    Node *item = isTypeName() ? static_cast<Node *>(parseDecl(false))
-                              : static_cast<Node *>(parseStmt());
-    if (item)
-      block->items.push_back(item);
-    else
+    if (isTypeName()) {
+      auto decls = parseDecl(false);
+      if (decls.empty())
+        break;
+      block->items.insert(block->items.end(), decls.begin(), decls.end());
+      continue;
+    }
+    auto *item = parseStmt();
+    if (!item)
       break;
+    block->items.push_back(item);
   }
 
   if (!_diag.hasErrors())
@@ -143,17 +148,18 @@ ForStmt *Parser::parseForStmt() {
 
   if (isTypeName()) {
     // parseDecl consumes the first semicolon itself.
-    stmt->init = parseDecl(false);
-    if (!stmt->init || _diag.hasErrors())
+    auto decls = parseDecl(false);
+    if (decls.empty())
       return fail();
+    stmt->init.assign(decls.begin(), decls.end());
   } else {
     if (!check(TokenKind::SEMICOLON)) {
       auto *init = ast.create<ExprStmt>();
       init->loc = _cur.loc;
       init->expr = parseExpr();
-      stmt->init = init;
       if (!init->expr || _diag.hasErrors())
         return fail();
+      stmt->init.push_back(init);
     }
     expect(TokenKind::SEMICOLON, "expected ';' after for initializer");
     if (_diag.hasErrors())

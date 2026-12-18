@@ -223,8 +223,12 @@ See also [C memory support](memory.md).
 Automatic local declarations and scalar initializers are parsed and checked,
 including declaration visibility, nested scopes, typedef shadowing and initializer
 conversions. File-scope initializer expressions are parsed and type-checked as
-described above. Their constant-expression rules remain in progress. Multiple
-declarators outside field lists, additional control-flow
+described above. Their constant-expression rules remain in progress.
+Sema checks each declarator in source order, so a later initializer can use
+an earlier name from the same declaration. All declarations in a `for`
+initializer share the loop scope.
+
+Additional control-flow
 syntax (`do`, `switch`, `goto`) and enum definitions remain unsupported. Full
 constant-expression checking and evaluation remain future semantic work.
 Sema rejects unsupported statements and member access on incomplete records.

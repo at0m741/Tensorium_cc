@@ -74,17 +74,18 @@ void Sema::analyzeNode(Node *node) {
   } else if (auto *stmt = dynamic_cast<ForStmt *>(node)) {
     symbols.push();
 
-    if (auto *decl = dynamic_cast<Decl *>(stmt->init)) {
-      auto *var = dynamic_cast<VarDecl *>(decl);
-      if (!var ||
-          (var->sc != StorageClass::NONE && var->sc != StorageClass::AUTO &&
-           var->sc != StorageClass::REGISTER))
-        fail(decl->loc, "for initializer declaration requires an automatic or "
-                        "register object");
-      else
-        analyzeNode(var);
-    } else if (stmt->init) {
-      analyzeNode(stmt->init);
+    for (auto *init : stmt->init) {
+      if (auto *decl = dynamic_cast<Decl *>(init)) {
+        auto *var = dynamic_cast<VarDecl *>(decl);
+        if (!var ||
+            (var->sc != StorageClass::NONE && var->sc != StorageClass::AUTO &&
+             var->sc != StorageClass::REGISTER)) {
+          fail(decl->loc, "for initializer declaration requires an automatic or "
+                          "register object");
+          continue;
+        }
+      }
+      analyzeNode(init);
     }
 
     if (stmt->cond && analyzeExpr(stmt->cond)) {

@@ -51,118 +51,183 @@ bool Parser::parseSystemAttributes(const std::string &name) {
   return !_diag.hasErrors();
 }
 
-Decl *Parser::parseDecl(bool global) {
-  if (!parseSystemAttributes())
-    return nullptr;
+Decl *Parser::parseSingleDeclarator(Type *base, StorageClass sc,
+                                    RecordDecl *body, bool global, bool first) {
+  std::string name;
   SourceLoc loc = _cur.loc;
 
-  // A typedef at the start of a statement normally introduces a declaration.
-  // A member operator instead indicates an attempt to use the type as a value.
-  if (check(TokenKind::IDENT) && _typedefs.count(_cur.text) &&
-      (_peek.is(TokenKind::DOT) || _peek.is(TokenKind::ARROW))) {
-    _diag.error(loc,
-                "cannot access a member of typedef name '" + _cur.text + "'",
-                _cur.text.size());
-    _diag.note(_peek.loc,
-               _peek.is(TokenKind::DOT)
-                   ? "use '.' on a struct or union object"
-                   : "use '->' on a pointer to a struct or union",
-               _peek.text.size());
+  Type *full = parseDeclarator(base, name, &loc);
+
+  if (!full || _diag.hasErrors())
+    return nullptr;
+
+  if (name.empty()) {
+    error(_cur.loc, sc == StorageClass::TYPEDEF ? "typedef requires a name"
+                                                : "expected a declarator");
     return nullptr;
   }
-
-  StorageClass sc = parseStorageClass();
-  Qualifiers quals = parseQualifiers();
-  const bool tagSpecifier = check(TokenKind::KW_STRUCT) ||
-                            check(TokenKind::KW_UNION) ||
-                            check(TokenKind::KW_ENUM);
-  Type *base = parseTypeSpec();
-
-  if (!base) {
-    error(loc, "expected type specifier");
-    return nullptr;
-  }
-
-  Qualifiers trailing = parseQualifiers();
-  quals.isConst = quals.isConst || trailing.isConst || base->quals.isConst;
-  quals.isVolatile =
-      quals.isVolatile || trailing.isVolatile || base->quals.isVolatile;
-  base = types.qualified(base, quals);
-  RecordDecl *body =
-      tagSpecifier && base->recordDecl && base->recordDecl->hasBody()
-          ? base->recordDecl
-          : nullptr;
 
   if (sc == StorageClass::TYPEDEF) {
-    std::string name;
-    Type *full = parseDeclarator(base, name);
-    if (!full)
-      return nullptr;
-    if (name.empty()) {
-      error(_cur.loc, "typedef requires a name");
-      return nullptr;
-    }
-    expect(TokenKind::SEMICOLON, "expected ';' after typedef");
+    auto *td = ast.create<TypedefDecl>();
 
-    TypedefDecl *td = ast.create<TypedefDecl>();
     td->loc = loc;
     td->name = name;
     td->type = full;
     td->underlying = full;
     td->inlineRecord = body;
+
     _typedefs[name] = full;
+
     return td;
   }
-  std::string name;
-  Type *full = parseDeclarator(base, name);
-  if (!full)
-    return nullptr;
 
-  if (name.empty()) {
-    expect(TokenKind::SEMICOLON, "expected ';'");
-    if (_diag.hasErrors())
-      return nullptr;
-    if (!tagSpecifier || full != base || base->tagName().empty()) {
-      error(loc, "expected a declarator or named tag");
-      return nullptr;
-    }
-
-    Decl *decl = nullptr;
-    if (base->isStruct() || base->isUnion())
-      decl = base->recordDecl;
-    else if (base->kind == Type::ENUM)
-      decl = ast.create<EnumDecl>();
-    else
-      return nullptr;
-
-    decl->loc = loc;
-    decl->name = base->tagName();
-    decl->type = base;
-    return decl;
-  }
+  if (!global)
+    _typedefs.erase(name);
 
   if (full->isFunction()) {
     if (!parseSystemAttributes(name))
       return nullptr;
-    if (!global && check(TokenKind::L_BRACE)) {
-      error(loc, "nested function definitions are not supported");
-      return nullptr;
+
+    if (check(TokenKind::L_BRACE)) {
+      if (!global) {
+        error(loc, "nested function definitions are not supported");
+        return nullptr;
+      }
+
+      if (!first) {
+        error(loc, "function definition cannot appear in a "
+                   "declarator list");
+        return nullptr;
+      }
     }
+
     auto *fn = parseFuncDecl(full, name, loc);
+
+    if (!fn || _diag.hasErrors())
+      return nullptr;
+
     fn->sc = sc;
     fn->inlineRecord = body;
+
     return fn;
   }
 
-  // A local object's name hides a typedef from its declarator onward.
-  if (!global)
-    _typedefs.erase(name);
-  VarDecl *first = parseVarDecl(full, name, loc, global);
-  first->sc = sc;
-  first->inlineRecord = body;
+  auto *var = parseVarDecl(full, name, loc, global);
+
+  if (!var)
+    return nullptr;
+
+  var->sc = sc;
+  var->inlineRecord = body;
+
+  return var;
+}
+
+std::vector<Decl *> Parser::parseDecl(bool global) {
+  std::vector<Decl *> decls;
+
+  if (!parseSystemAttributes())
+    return {};
+
+  SourceLoc loc = _cur.loc;
+
+  if (check(TokenKind::IDENT) && _typedefs.count(_cur.text) &&
+      (_peek.is(TokenKind::DOT) || _peek.is(TokenKind::ARROW))) {
+    _diag.error(loc,
+                "cannot access a member of typedef name '" + _cur.text + "'",
+                _cur.text.size());
+
+    _diag.note(_peek.loc,
+               _peek.is(TokenKind::DOT)
+                   ? "use '.' on a struct or union object"
+                   : "use '->' on a pointer to a struct or union",
+               _peek.text.size());
+
+    return {};
+  }
+
+  StorageClass sc = parseStorageClass();
+  Qualifiers quals = parseQualifiers();
+
+  const bool tagSpecifier = check(TokenKind::KW_STRUCT) ||
+                            check(TokenKind::KW_UNION) ||
+                            check(TokenKind::KW_ENUM);
+
+  Type *base = parseTypeSpec();
+
+  if (!base) {
+    error(loc, "expected type specifier");
+    return {};
+  }
+
+  Qualifiers trailing = parseQualifiers();
+
+  quals.isConst = quals.isConst || trailing.isConst || base->quals.isConst;
+
+  quals.isVolatile =
+      quals.isVolatile || trailing.isVolatile || base->quals.isVolatile;
+
+  base = types.qualified(base, quals);
+
+  RecordDecl *body =
+      tagSpecifier && base->recordDecl && base->recordDecl->hasBody()
+          ? base->recordDecl
+          : nullptr;
+
+  if (check(TokenKind::SEMICOLON)) {
+    if (sc == StorageClass::TYPEDEF) {
+      error(_cur.loc, "typedef requires a name");
+      return {};
+    }
+
+    if (!tagSpecifier || base->tagName().empty()) {
+      error(loc, "expected a declarator or named tag");
+      return {};
+    }
+
+    Decl *decl = nullptr;
+
+    if (base->isStruct() || base->isUnion())
+      decl = base->recordDecl;
+    else if (base->kind == Type::ENUM)
+      decl = ast.create<EnumDecl>();
+
+    if (!decl) {
+      error(loc, "invalid tag declaration");
+      return {};
+    }
+
+    decl->loc = loc;
+    decl->name = base->tagName();
+    decl->type = base;
+
+    advance();
+
+    return {decl};
+  }
+
+  do {
+    Decl *decl = parseSingleDeclarator(base, sc, body, global, decls.empty());
+
+    if (!decl || _diag.hasErrors())
+      return {};
+
+    decls.push_back(decl);
+    body = nullptr;
+
+    if (auto *fn = dynamic_cast<FuncDecl *>(decl)) {
+      if (fn->body)
+        return decls;
+    }
+
+  } while (match(TokenKind::COMMA));
 
   expect(TokenKind::SEMICOLON, "expected ';' after declaration");
-  return first;
+
+  if (_diag.hasErrors())
+    return {};
+
+  return decls;
 }
 
 StorageClass Parser::parseStorageClass() {
@@ -486,14 +551,13 @@ FuncDecl *Parser::parseFuncDecl(Type *retType, const std::string &name,
     fn->params = params->second;
 
   if (check(TokenKind::L_BRACE)) {
-    // Parameter names hide file-scope typedef names within the function body.
     auto savedTypedefs = _typedefs;
+
     for (auto *param : fn->params)
       _typedefs.erase(param->name);
+
     fn->body = parseCompoundStmt();
     _typedefs = std::move(savedTypedefs);
-  } else {
-    expect(TokenKind::SEMICOLON, "expected ';' after function declaration");
   }
 
   return fn;
@@ -501,19 +565,18 @@ FuncDecl *Parser::parseFuncDecl(Type *retType, const std::string &name,
 
 VarDecl *Parser::parseVarDecl(Type *baseType, const std::string &name,
                               SourceLoc &loc, bool global) {
-  VarDecl *var = ast.create<VarDecl>();
+  auto *var = ast.create<VarDecl>();
+
   var->loc = loc;
   var->name = name;
   var->type = baseType;
   var->isGlobal = global;
 
-  if (match(TokenKind::ASSIGN))
+  if (match(TokenKind::ASSIGN)) {
     var->init = parseInitializer();
 
-  if (match(TokenKind::COMMA)) {
-    error(_cur.loc, "multiple declarators are not supported yet");
-    while (!_cur.isEof() && !check(TokenKind::SEMICOLON))
-      advance();
+    if (!var->init)
+      return nullptr;
   }
 
   return var;

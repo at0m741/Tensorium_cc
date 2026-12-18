@@ -91,6 +91,8 @@ private:
                                mlir::Value *result = nullptr);
 
   // Statements and control flow.
+  mlir::LogicalResult emitItems(const std::vector<Node *> &items,
+                                mlir::func::FuncOp function);
   mlir::LogicalResult emitBlock(const CompoundStmt &block,
                                 mlir::func::FuncOp function);
   mlir::LogicalResult emitIf(const IfStmt &stmt, mlir::func::FuncOp function);

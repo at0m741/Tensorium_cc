@@ -89,11 +89,12 @@ TranslationUnit *Parser::parse() {
       advance();
       continue;
     }
-    Decl *d = parseDecl();
-    if (d)
-      tu->decls.push_back(d);
-    else
+    auto decls = parseDecl();
+    if (decls.empty()) {
       syncToNextDecl();
+      continue;
+    }
+    tu->decls.insert(tu->decls.end(), decls.begin(), decls.end());
   }
   return tu;
 }

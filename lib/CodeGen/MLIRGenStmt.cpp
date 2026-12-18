@@ -6,7 +6,12 @@
 
 mlir::LogicalResult MLIRGen::emitBlock(const CompoundStmt &block,
                                        mlir::func::FuncOp function) {
-  for (const Node *item : block.items) {
+  return emitItems(block.items, function);
+}
+
+mlir::LogicalResult MLIRGen::emitItems(const std::vector<Node *> &items,
+                                       mlir::func::FuncOp function) {
+  for (const Node *item : items) {
     auto *insertionBlock = builder.getInsertionBlock();
     if (!insertionBlock->empty() &&
         insertionBlock->back().hasTrait<mlir::OpTrait::IsTerminator>())
