@@ -3,6 +3,8 @@
 #include "cc1/Basic/Diagnostic.hpp"
 #include "cc1/Basic/TargetInfo.hpp"
 #include "cc1/Sema/SymbolTable.hpp"
+#include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -20,7 +22,7 @@ private:
   DiagnosticEngine &diag;
   const TargetInfo &target;
   SymbolTable symbols;
-  std::unordered_set<RecordDecl *> resolvedRecords;
+  std::unordered_set<Decl *> resolvedTags;
   std::unordered_set<RecordDecl *> definingRecords;
   std::unordered_map<Decl *, FuncDecl *> definitions;
   std::unordered_map<const Decl *, const VarDecl *> globalObjectDefinitions;
@@ -41,9 +43,14 @@ private:
   Type *analyzeBinary(BinaryExpr *expr);
   Type *binaryType(BinaryOp op, Expr *&lhs, Expr *&rhs, SourceLoc loc);
   Type *analyzeConditional(TernaryExpr *expr);
-  Type *normalizeType(Type *type, SourceLoc loc, Scope *parameters = nullptr);
+  Type *normalizeType(Type *type, SourceLoc loc, Scope *parameters = nullptr,
+                      FuncDecl *function = nullptr);
   Type *resolveTag(Type *type, SourceLoc loc, bool standalone);
   bool checkRecordBody(RecordDecl &record);
+  bool checkEnumBody(EnumDecl &decl);
+  bool checkArrayBound(Type &array);
+  std::optional<std::int64_t> requireIntegerConstant(Expr *&expr,
+                                                     const char *context);
   bool validateType(Type *type, SourceLoc loc);
   bool compatible(Type *a, Type *b, bool ignoreQuals = false) const;
   bool pointerConvertible(Type *to, Type *from) const;

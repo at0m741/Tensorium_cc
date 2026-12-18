@@ -59,8 +59,10 @@ Check empty input, a missing file and a normal run.
   and [global address casts](../Tests/CodeGen/Globals/valid/address_cast.c).
 - [ ] Extend integer/pointer and `_Bool` conversions, implement `inline` and
   validate `restrict` contracts. Check linkage across translation units.
-- [ ] Support enum definitions and integer constant expressions in array
-  bounds and case labels. Check overflow, duplicates and invalid expressions.
+- [x] Support [enum definitions and constant array bounds](../Tests/Enums/).
+  Check overflow, duplicate names and invalid expressions.
+- [ ] Evaluate integer constant expressions in case labels and diagnose
+  duplicate values after conversion to the promoted controlling type.
 - [ ] Extend [initializers](../Tests/CodeGen/Initializers/) to `struct` and
   `union`, nested arrays, pointer tables, `{0}`, `.field =` and `[index] =`.
   Test automatic and global objects, omitted elements and excess entries.

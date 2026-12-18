@@ -18,6 +18,14 @@ std::int64_t signedValue(const IntegerConstant &value) {
 }
 } // namespace
 
+std::optional<std::int64_t> IntegerConstant::asInt64() const {
+  if (!isUnsigned)
+    return signedValue(*this);
+  if (bits > std::numeric_limits<std::int64_t>::max())
+    return std::nullopt;
+  return static_cast<std::int64_t>(bits);
+}
+
 IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
                                               const TargetInfo &target) {
   if (!expr.type || !expr.type->isIntegral())
@@ -36,6 +44,7 @@ IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
   case Type::USHORT:
     width = target.sizeofShort * 8;
     break;
+  case Type::ENUM:
   case Type::INT:
   case Type::UINT:
     width = target.sizeofInt * 8;
@@ -64,6 +73,9 @@ IntegerConstantResult evaluateIntegerConstant(const Expr &expr,
         return result(layout->size);
     return {{}, ConstantEvalError::Unsupported};
   }
+  if (auto *id = dynamic_cast<const IdentExpr *>(&expr))
+    if (auto *item = dynamic_cast<const EnumConstantDecl *>(id->decl))
+      return result(static_cast<std::uint64_t>(item->value));
   if (auto *literal = dynamic_cast<const IntLitExpr *>(&expr))
     return result(static_cast<std::uint64_t>(literal->val));
   if (auto *literal = dynamic_cast<const CharLitExpr *>(&expr))

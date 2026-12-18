@@ -91,7 +91,7 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
 
   } else if (auto *fn = dynamic_cast<const FuncDecl *>(node)) {
     out << "FuncDecl " << fn->name << '\n';
-    child(fn->inlineRecord);
+    child(fn->inlineTag);
     for (auto *param : fn->params)
       child(param);
     child(fn->body);
@@ -221,24 +221,24 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
 
   } else if (auto *var = dynamic_cast<const VarDecl *>(node)) {
     out << "VarDecl " << var->name << '\n';
-    child(var->inlineRecord);
+    child(var->inlineTag);
     child(var->init);
 
   } else if (auto *td = dynamic_cast<const TypedefDecl *>(node)) {
     out << "TypedefDecl " << td->name << '\n';
-    child(td->inlineRecord);
+    child(td->inlineTag);
 
   } else if (auto *param = dynamic_cast<const ParamDecl *>(node)) {
     out << "ParamDecl " << (param->name.empty() ? "<unnamed>" : param->name)
         << '\n';
-    child(param->inlineRecord);
+    child(param->inlineTag);
 
   } else if (auto *field = dynamic_cast<const FieldDecl *>(node)) {
     out << "FieldDecl " << field->name << " index=" << field->getIndex();
     if (parent)
       out << " offset=" << parent->fieldOffsets[field->getIndex()];
     out << '\n';
-    child(field->inlineRecord);
+    child(field->inlineTag);
 
   } else if (auto *tag = dynamic_cast<const RecordDecl *>(node)) {
     out << (dynamic_cast<const StructDecl *>(tag) ? "StructDecl "
@@ -254,7 +254,16 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
       dumpNode(field, out, depth + 1, typed, target, layout ? &*layout : nullptr);
 
   } else if (auto *tag = dynamic_cast<const EnumDecl *>(node)) {
-    out << "EnumDecl " << tag->name << '\n';
+    out << "EnumDecl " << (tag->name.empty() ? "<anonymous>" : tag->name)
+        << '\n';
+    for (auto *item : tag->enumerators)
+      child(item);
+  } else if (auto *item = dynamic_cast<const EnumConstantDecl *>(node)) {
+    out << "EnumConstantDecl " << item->name;
+    if (typed && item->type)
+      out << " = " << item->value;
+    out << '\n';
+    child(item->init);
 
   } else {
     out << "UnsupportedNode\n";

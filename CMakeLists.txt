@@ -72,6 +72,7 @@ target_link_libraries(cc1_parse PUBLIC cc1_ast cc1_lex)
 cc1_add_module(cc1_sema
   lib/Sema/Sema.cpp
   lib/Sema/SemaDecl.cpp
+  lib/Sema/SemaConstant.cpp
   lib/Sema/SemaRecord.cpp
   lib/Sema/SemaInit.cpp
   lib/Sema/SemaStmt.cpp

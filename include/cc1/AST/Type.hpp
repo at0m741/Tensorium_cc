@@ -6,6 +6,8 @@
 
 struct TargetInfo;
 struct RecordDecl;
+struct EnumDecl;
+struct ArrayBound;
 
 struct Qualifiers {
   bool isConst = false;
@@ -48,6 +50,7 @@ struct Type {
   Type *pointee = nullptr;
   Type *elemType = nullptr;
   int arraySize = -1;
+  ArrayBound *arrayBound = nullptr;
   Type *retType = nullptr;
   std::vector<Type *> params;
   bool variadic = false;
@@ -58,9 +61,9 @@ struct Type {
   RecordDecl *getRecordDecl() const;
   const std::string &tagName() const;
 
-  // Enum metadata. Record names and completeness belong to RecordDecl.
-  std::string tag;
-  bool defined = false;
+  EnumDecl *enumDecl = nullptr;
+  EnumDecl *getEnumDecl() const;
+  Type *enumIntegerType() const;
 
   Type *underlying = nullptr;
 
@@ -88,10 +91,14 @@ struct Type {
   bool isScalar() const { return isArithmetic() || isPointer(); }
 
   bool isSigned() const {
+    if (isEnum())
+      return enumIntegerType() && enumIntegerType()->isSigned();
     return kind == CHAR || kind == SCHAR || kind == SHORT || kind == INT ||
            kind == LONG || kind == LONGLONG;
   }
   bool isUnsigned() const {
+    if (isEnum())
+      return enumIntegerType() && enumIntegerType()->isUnsigned();
     return kind == UCHAR || kind == USHORT || kind == UINT || kind == ULONG ||
            kind == ULONGLONG;
   }

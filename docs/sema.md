@@ -228,15 +228,32 @@ Sema checks each declarator in source order, so a later initializer can use
 an earlier name from the same declaration. All declarations in a `for`
 initializer share the loop scope.
 
-Additional control-flow
-syntax (`do`, `switch`, `goto`) and enum definitions remain unsupported. Full
-constant-expression checking and evaluation remain future semantic work.
-Sema rejects unsupported statements and member access on incomplete records.
+### Enumerations and constant bounds
 
-Only literal array bounds are supported; VLAs and computed bounds are diagnosed.
-Null-pointer constants currently cover integer literal zero and its unary `+`/`-`
-forms and conversions to `void *`. General integer constant expressions need
-further work. The lexer stores integer magnitudes in `unsigned long long`.
+Enum tags share the tag namespace with structures and unions. Sema binds each
+enumerator as an `int` constant in the ordinary identifier scope after checking
+its initializer. An omitted first value is zero. Later omissions increment the
+previous value. Duplicate names in one scope and values outside the target
+`int` range are diagnosed. Distinct names may have equal values.
+
+On the supported targets, an enum object uses the width of `int`. Negative
+enumerators select signed representation, otherwise the representation is
+unsigned. Forward enum tags remain available as an extension. A typedef
+retains the identity of the original tag across nested scopes.
+
+The [integer evaluator](../lib/AST/ConstantExpr.cpp) handles enumerator
+references, integer operators, integer casts and fixed-size `sizeof` expressions.
+[Sema](../lib/Sema/SemaConstant.cpp) evaluates computed array bounds at their
+declaration and shares the result with copies of a typedef. Bounds must be
+positive and fit the AST's `int` size field. Integer constant expressions that
+evaluate to zero can initialize a null pointer. See the [C fixtures](../Tests/Enums/).
+
+### Remaining limits
+
+Additional control-flow syntax (`do`, `switch`, `goto`), variable-length arrays
+and full C99 constant-expression checking remain unsupported. Sema rejects
+unsupported statements and member access on incomplete records.
+The lexer stores integer magnitudes in `unsigned long long`.
 Floating values, including long-double literals, still use double precision.
 Full declaration-specifier validation, old-style function definitions, nested
 prototype tag scopes and complete C99 conformance remain future work. There is

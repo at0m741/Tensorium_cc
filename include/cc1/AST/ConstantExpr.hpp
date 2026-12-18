@@ -9,6 +9,7 @@ struct IntegerConstant {
   std::uint64_t bits;
   unsigned bitWidth;
   bool isUnsigned;
+  std::optional<std::int64_t> asInt64() const;
 };
 
 enum class ConstantEvalError {

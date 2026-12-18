@@ -270,7 +270,8 @@ Type *Sema::analyzeExpr(Expr *&expr) {
       decl->referenced = true;
     }
     result = id->decl->type;
-    expr->isLval = !result->isFunction();
+    expr->isLval = !result->isFunction() &&
+                   !dynamic_cast<EnumConstantDecl *>(id->decl);
   } else if (auto *u = dynamic_cast<UnaryExpr *>(expr))
     result = analyzeUnary(u);
   else if (auto *b = dynamic_cast<BinaryExpr *>(expr))

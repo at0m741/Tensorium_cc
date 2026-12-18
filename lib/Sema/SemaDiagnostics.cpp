@@ -14,6 +14,7 @@ unsigned integerWidth(const Type &type, const TargetInfo &target) {
   case Type::SHORT:
   case Type::USHORT:
     return target.sizeofShort * 8;
+  case Type::ENUM:
   case Type::INT:
   case Type::UINT:
     return target.sizeofInt * 8;

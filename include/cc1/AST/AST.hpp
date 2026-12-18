@@ -23,6 +23,12 @@ struct Expr : Node {
   bool isLval = false;
 };
 
+// Type copies made while parsing a typedef share its original bound.
+struct ArrayBound : Node {
+  Expr *expr = nullptr;
+  int size = -1;
+};
+
 struct IntLitExpr : Expr {
   unsigned long long val;
   std::string spelling;
@@ -236,7 +242,7 @@ struct Decl : Node {
   Decl *canonicalDecl = nullptr;
   bool referenced = false;
   // A body written in this declaration, e.g. typedef struct { ... } T.
-  RecordDecl *inlineRecord = nullptr;
+  Decl *inlineTag = nullptr;
 };
 
 struct VarDecl : Decl {
@@ -292,12 +298,17 @@ private:
 struct StructDecl : RecordDecl {};
 struct UnionDecl : RecordDecl {};
 
+struct EnumConstantDecl : Decl {
+  Expr *init = nullptr;
+  long long value = 0;
+};
+
 struct EnumDecl : Decl {
-  struct Enumerator {
-    std::string name;
-    long long val;
-  };
-  std::vector<Enumerator> enumerators;
+  EnumDecl() { canonicalDecl = this; }
+  std::vector<EnumConstantDecl *> enumerators;
+  // Set on the canonical tag only after the closing brace.
+  Type *integerType = nullptr;
+  EnumDecl *definition = nullptr;
 };
 
 struct TypedefDecl : Decl {

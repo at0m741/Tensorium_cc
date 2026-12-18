@@ -10,7 +10,7 @@ bool Sema::analyze(TranslationUnit &unit) {
     return false;
   symbols.clear();
   symbols.push();
-  resolvedRecords.clear();
+  resolvedTags.clear();
   definingRecords.clear();
   definitions.clear();
   globalObjectDefinitions.clear();
@@ -52,8 +52,6 @@ void Sema::analyzeFunction(FuncDecl *fn, Scope parameters) {
       fail(p->loc, "parameter name required in function definition");
     else if (!p->type->isComplete())
       fail(p->loc, "parameter '" + p->name + "' has incomplete type");
-    else
-      declare(p, false);
   }
   analyzeBlock(fn->body, false);
   symbols.pop();

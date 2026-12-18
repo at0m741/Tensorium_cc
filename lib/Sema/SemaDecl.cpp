@@ -38,13 +38,14 @@ bool Sema::compatible(Type *a, Type *b, bool ignoreQuals) const {
   case Type::UNION:
     return a->getRecordDecl() && a->getRecordDecl() == b->getRecordDecl();
   case Type::ENUM:
-    return a == b || (!a->tag.empty() && a->tag == b->tag);
+    return a->getEnumDecl() && a->getEnumDecl() == b->getEnumDecl();
   default:
     return true;
   }
 }
 
-Type *Sema::normalizeType(Type *t, SourceLoc loc, Scope *parameters) {
+Type *Sema::normalizeType(Type *t, SourceLoc loc, Scope *parameters,
+                          FuncDecl *function) {
   if (!t)
     return nullptr;
   auto normalizeChild = [&](Type *&child) {
@@ -66,7 +67,7 @@ Type *Sema::normalizeType(Type *t, SourceLoc loc, Scope *parameters) {
       return nullptr;
     break;
   case Type::ARRAY:
-    if (!normalizeChild(t->elemType))
+    if (!normalizeChild(t->elemType) || !checkArrayBound(*t))
       return nullptr;
     break;
   case Type::FUNCTION:
@@ -75,7 +76,8 @@ Type *Sema::normalizeType(Type *t, SourceLoc loc, Scope *parameters) {
     // Tags introduced by a prototype expire at its closing parenthesis.
     // A definition reuses its parameter scope for the outermost body block.
     symbols.push();
-    for (auto *&p : t->params) {
+    for (size_t i = 0; i < t->params.size(); ++i) {
+      auto *&p = t->params[i];
       if (!normalizeChild(p)) {
         symbols.pop();
         return nullptr;
@@ -87,6 +89,22 @@ Type *Sema::normalizeType(Type *t, SourceLoc loc, Scope *parameters) {
         p = types.ptrTo(p->elemType);
       else if (p && p->isFunction())
         p = types.ptrTo(p);
+      // A parameter hides outer enumerators in subsequent array bounds.
+      if (function && i < function->params.size()) {
+        auto *param = function->params[i];
+        param->type = p;
+        param->canonicalDecl = param;
+        if (param->name.empty())
+          continue;
+        if (auto *prior = symbols.lookupCurrent(param->name)) {
+          fail(param->loc, "conflicting declaration of parameter '" +
+                               param->name + "'");
+          diag.note(prior->loc, "previous declaration is here");
+          symbols.pop();
+          return nullptr;
+        }
+        symbols.bind(param);
+      }
     }
     if (parameters)
       *parameters = symbols.pop();
@@ -143,8 +161,10 @@ bool Sema::validateType(Type *t, SourceLoc loc) {
 bool Sema::declare(Decl *d, bool global, Scope *parameters) {
   const bool standalone =
       dynamic_cast<RecordDecl *>(d) || dynamic_cast<EnumDecl *>(d);
-  Type *normalized = standalone ? resolveTag(d->type, d->loc, true)
-                                : normalizeType(d->type, d->loc, parameters);
+  auto *function = dynamic_cast<FuncDecl *>(d);
+  Type *normalized = standalone
+                         ? resolveTag(d->type, d->loc, true)
+                         : normalizeType(d->type, d->loc, parameters, function);
   if (!validateType(normalized, d->loc))
     return false;
   d->type = normalized;
@@ -152,10 +172,8 @@ bool Sema::declare(Decl *d, bool global, Scope *parameters) {
     d->canonicalDecl = record->getCanonicalRecord();
     return true;
   }
-  if (dynamic_cast<EnumDecl *>(d)) {
-    d->canonicalDecl = d;
+  if (dynamic_cast<EnumDecl *>(d))
     return true; // Tags have a separate namespace.
-  }
   if (auto *v = dynamic_cast<VarDecl *>(d)) {
     v->isGlobal = global;
     // Completing a variable's array must not change a typedef's shared type.
@@ -179,17 +197,6 @@ bool Sema::declare(Decl *d, bool global, Scope *parameters) {
     }
   }
   if (auto *f = dynamic_cast<FuncDecl *>(d)) {
-    std::unordered_map<std::string, ParamDecl *> names;
-    for (size_t i = 0; i < f->params.size(); ++i)
-      f->params[i]->type = f->type->params[i];
-    for (auto *p : f->params) {
-      p->canonicalDecl = p;
-      if (!p->name.empty() && !names.emplace(p->name, p).second) {
-        fail(p->loc, "conflicting declaration of parameter '" + p->name + "'");
-        diag.note(names[p->name]->loc, "previous parameter is here");
-        return false;
-      }
-    }
     if (f->sc == StorageClass::AUTO || f->sc == StorageClass::REGISTER) {
       fail(f->loc, "invalid storage class for function");
       return false;

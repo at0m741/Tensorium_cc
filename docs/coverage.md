@@ -68,7 +68,7 @@ initialization and ABI coverage still block many small programs.
 | Implicit conversions | Partial | Integral, lvalue-read, array-decay and supported pointer/null conversions exist. Floating and default-argument-promotion paths are incomplete in CodeGen. |
 | Explicit casts | Supported subset | Covers discarded `(void)` expressions, integer casts, null pointers and casts between supported object pointer types. General integer/pointer and floating conversions remain incomplete. |
 | `sizeof` | Supported subset | Target-sized results for complete scalars, fixed arrays, structures and unions, including integer global initializers. Operands are unevaluated. VLAs remain unsupported. |
-| General constant expressions | Missing complete evaluator | A shared AST evaluator handles typed integer operators and lazy logical/conditional evaluation for globals, with target-width overflow, division-by-zero and shift checks. Full C99 legality checks, null-pointer constant recognition and computed bounds remain unfinished. |
+| General constant expressions | Supported subset | Globals, enumerators, fixed array bounds and null-pointer constants share a typed integer evaluator. It checks signed overflow, division by zero and invalid shifts, and evaluates logical and conditional operators lazily. Full C99 legality checks remain unfinished. |
 
 Primary sources:
 [expression generation](../lib/CodeGen/MLIRGenExpr.cpp),
@@ -93,7 +93,7 @@ Primary sources:
 | File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array/string addresses, constant pointer offsets, character-array string data and zero-initialized objects lower to LLVM. Integer array brace lists also lower to constant data. General aggregate initialization remains unfinished. |
 | Static local objects | Partial frontend | Persistent storage, initialization and CodeGen remain missing. |
 | Struct and union definitions | Supported subset | Named and anonymous records, scoped tags, recursive pointers, nested fields, fixed arrays and ordinary `.` and `->` access lower through [Tensorium records](memory.md#structures-and-unions). Volatile fields remain unsupported. |
-| Enum definitions | Missing syntax | Forward tags exist. Enum bodies and enumerators remain unsupported. |
+| [Enum definitions](../Tests/Enums/) | Supported subset | Named and anonymous definitions, typedefs, explicit and implicit values, scoped constants, enum objects and direct calls are supported. Enumerator values must fit the target `int`. |
 | Record layout and aggregate ABI | Partial | LLVM checks [target layout](memory.md#target-contract) for fixed-size records. Simple record assignments and pointer-based calls work. Bit-fields, flexible array members and by-value arguments and results remain open. |
 | Aggregate and designated initializers | Partial | One-dimensional integer arrays accept brace lists, inferred sizes, scalar conversions and zero padding. Character arrays also accept string initializers. Multidimensional, record/union, pointer/floating array lists and designated initialization remain unfinished. |
 | Compound literals | Missing | C99 expressions such as `(struct Point){1, 2}` need syntax, type checking and storage semantics. |
@@ -110,7 +110,7 @@ Primary sources:
 | --- | --- | --- |
 | Typed local allocation, load and store | Supported | Tensorium represents object types before native lowering. |
 | Pointer variables and nested pointers | Supported subset | Includes address-taking, rebinding and pointer-valued storage. |
-| Fixed-size arrays and indexing | Supported subset | Includes multidimensional arrays, arrays of pointers and pointers to array rows. Explicit bounds must be positive integer literals after preprocessing. An omitted bound can be inferred from a character-array string initializer or a supported brace list. |
+| Fixed-size arrays and indexing | Supported subset | Includes multidimensional arrays, arrays of pointers and pointers to array rows. Explicit bounds accept positive integer constant expressions that fit the AST's `int` size field. An omitted bound can be inferred from a character-array string initializer or a supported brace list. |
 | Pointer arithmetic and differences | Supported subset | Includes integer offsets, pointer `+=`/`-=`, element differences, nulls and supported comparisons. Normal C validity requirements still apply. |
 | `void *` and object pointer casts | Supported subset | Explicit casts support pointee changes and qualifier removal, including symbolic global addresses. Implicit qualifier drops, void dereferences and void arithmetic are rejected. Function pointer conversions and volatile accesses remain unsupported in CodeGen. |
 | Read-only parameter SSA bindings | Supported | Parameters that are neither written nor addressed remain entry arguments across CFG control flow. |

@@ -1,4 +1,5 @@
 #include "SemaInternal.hpp"
+#include "cc1/AST/ConstantExpr.hpp"
 #include "cc1/Sema/Sema.hpp"
 #include <cctype>
 
@@ -11,8 +12,8 @@ Type *Sema::unqualified(Type *t) {
 Type *Sema::promoted(Type *t) {
   if (t->isIntegral() && rank(t) < 3)
     return types.intTy();
-  if (t->kind == Type::ENUM)
-    return types.intTy();
+  if (auto *integer = t->enumIntegerType())
+    return integer;
   return unqualified(t);
 }
 
@@ -122,17 +123,11 @@ Type *Sema::value(Expr *&expr) {
 }
 
 bool Sema::nullConstant(const Expr *e) const {
-  if (auto *c = dynamic_cast<const ImplicitCastExpr *>(e)) {
+  if (auto *c = dynamic_cast<const ImplicitCastExpr *>(e))
     if (c->kind == ImplicitCastKind::NullToPointer)
       return c->type->pointee->isVoid();
-    return c->type->isIntegral() && nullConstant(c->operand);
-  }
-  if (auto *lit = dynamic_cast<const IntLitExpr *>(e))
-    return lit->val == 0;
-  if (auto *u = dynamic_cast<const UnaryExpr *>(e))
-    return (u->op == UnaryOp::POS || u->op == UnaryOp::NEG) &&
-           nullConstant(u->operand);
-  return false;
+  auto constant = evaluateIntegerConstant(*e, target);
+  return constant.value && constant.value->bits == 0;
 }
 
 bool Sema::pointerConvertible(Type *to, Type *from) const {

@@ -51,7 +51,7 @@ private:
                           SourceLoc &loc);
   VarDecl *parseVarDecl(Type *baseType, const std::string &name, SourceLoc &loc,
                         bool global);
-  Decl *parseSingleDeclarator(Type *base, StorageClass sc, RecordDecl *body,
+  Decl *parseSingleDeclarator(Type *base, StorageClass sc, Decl *body,
                               bool global, bool first);
   Type *parseSuffix(Type *base);
   void replacePlaceholder(Type *node, Type *placeholder, Type *replacement);
@@ -66,6 +66,7 @@ private:
   Type *parseTypeName();
   Type *parseStructOrUnion();
   Type *parseEnum();
+  Decl *inlineTagBody(Type *base, bool tagSpecifier) const;
 
   Stmt *parseStmt();
   CompoundStmt *parseCompoundStmt();

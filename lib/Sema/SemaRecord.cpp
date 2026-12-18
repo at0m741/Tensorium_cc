@@ -2,12 +2,15 @@
 
 Type *Sema::resolveTag(Type *type, SourceLoc loc, bool standalone) {
   RecordDecl *record = type->recordDecl;
+  auto *enumeration = type->enumDecl;
+  Decl *tag = record ? static_cast<Decl *>(record) : enumeration;
   // A typedef can bring a previously bound tag into a scope that hides it.
   // Its identity is fixed at the typedef declaration.
-  if (record && !resolvedRecords.insert(record).second)
+  if (tag && !resolvedTags.insert(tag).second)
     return type;
   const auto &name = type->tagName();
-  const bool definition = record && record->hasBody();
+  const bool definition = record ? record->hasBody()
+                                 : enumeration && !enumeration->enumerators.empty();
   if (!name.empty()) {
     auto *previous = symbols.lookupTag(name, standalone || definition);
     if (!previous) {
@@ -15,17 +18,23 @@ Type *Sema::resolveTag(Type *type, SourceLoc loc, bool standalone) {
       symbols.bindTag(name, type);
     } else {
       if (previous->kind != type->kind) {
-        fail(record ? record->loc : loc,
+        fail(tag ? tag->loc : loc,
              "conflicting tag kind for '" + name + "'");
         if (auto *prior = previous->getRecordDecl())
           diag.note(prior->loc, "previous tag declared here");
+        else if (auto *prior = previous->getEnumDecl())
+          diag.note(prior->loc, "previous tag declared here");
         return nullptr;
       }
+      if (enumeration)
+        enumeration->canonicalDecl = previous->getEnumDecl();
       if (record && !record->redeclare(*previous->getRecordDecl()))
         return fail(loc, "conflicting record identity for '" + name + "'");
     }
   }
-  if (definition && !checkRecordBody(*record))
+  if (definition && enumeration && !checkEnumBody(*enumeration))
+    return nullptr;
+  if (definition && record && !checkRecordBody(*record))
     return nullptr;
   return type;
 }

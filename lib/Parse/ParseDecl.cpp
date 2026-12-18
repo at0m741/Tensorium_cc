@@ -52,7 +52,7 @@ bool Parser::parseSystemAttributes(const std::string &name) {
 }
 
 Decl *Parser::parseSingleDeclarator(Type *base, StorageClass sc,
-                                    RecordDecl *body, bool global, bool first) {
+                                    Decl *body, bool global, bool first) {
   std::string name;
   SourceLoc loc = _cur.loc;
 
@@ -74,7 +74,7 @@ Decl *Parser::parseSingleDeclarator(Type *base, StorageClass sc,
     td->name = name;
     td->type = full;
     td->underlying = full;
-    td->inlineRecord = body;
+    td->inlineTag = body;
 
     _typedefs[name] = full;
 
@@ -107,7 +107,7 @@ Decl *Parser::parseSingleDeclarator(Type *base, StorageClass sc,
       return nullptr;
 
     fn->sc = sc;
-    fn->inlineRecord = body;
+    fn->inlineTag = body;
 
     return fn;
   }
@@ -118,7 +118,7 @@ Decl *Parser::parseSingleDeclarator(Type *base, StorageClass sc,
     return nullptr;
 
   var->sc = sc;
-  var->inlineRecord = body;
+  var->inlineTag = body;
 
   return var;
 }
@@ -169,10 +169,7 @@ std::vector<Decl *> Parser::parseDecl(bool global) {
 
   base = types.qualified(base, quals);
 
-  RecordDecl *body =
-      tagSpecifier && base->recordDecl && base->recordDecl->hasBody()
-          ? base->recordDecl
-          : nullptr;
+  Decl *body = inlineTagBody(base, tagSpecifier);
 
   if (check(TokenKind::SEMICOLON)) {
     if (sc == StorageClass::TYPEDEF) {
@@ -180,7 +177,7 @@ std::vector<Decl *> Parser::parseDecl(bool global) {
       return {};
     }
 
-    if (!tagSpecifier || base->tagName().empty()) {
+    if (!tagSpecifier || (base->tagName().empty() && !(base->isEnum() && body))) {
       error(loc, "expected a declarator or named tag");
       return {};
     }
@@ -190,7 +187,7 @@ std::vector<Decl *> Parser::parseDecl(bool global) {
     if (base->isStruct() || base->isUnion())
       decl = base->recordDecl;
     else if (base->kind == Type::ENUM)
-      decl = ast.create<EnumDecl>();
+      decl = base->enumDecl;
 
     if (!decl) {
       error(loc, "invalid tag declaration");
@@ -467,25 +464,33 @@ Type *Parser::parseSuffix(Type *base) {
 Type *Parser::parseArrayType(Type *elemType) {
   expect(TokenKind::L_BRACKET, "expected '['");
   int size = -1;
+  Expr *bound = nullptr;
   if (!check(TokenKind::R_BRACKET)) {
-    Expr *e = parseExpr();
+    Expr *e = parseExpr(infixPrec(TokenKind::ASSIGN));
     if (auto *lit = dynamic_cast<IntLitExpr *>(e)) {
       if (lit->val > std::numeric_limits<int>::max())
         error(lit->loc, "array bound is too large");
       else
         size = static_cast<int>(lit->val);
-    } else if (!_diag.hasErrors())
-      error(e ? e->loc : _cur.loc,
-            "only integer literal array bounds are supported");
+    } else {
+      bound = e;
+    }
   }
   expect(TokenKind::R_BRACKET, "expected ']'");
-  return types.arrayOf(parseSuffix(elemType), size);
+  auto *array = types.arrayOf(parseSuffix(elemType), size);
+  if (bound) {
+    array->arrayBound = ast.create<ArrayBound>();
+    array->arrayBound->loc = bound->loc;
+    array->arrayBound->expr = bound;
+  }
+  return array;
 }
 
 Type *Parser::parseFuncType(Type *retType) {
   expect(TokenKind::L_PAREN, "expected '('");
   std::vector<Type *> params;
   std::vector<ParamDecl *> paramDecls;
+  auto savedTypedefs = _typedefs;
   bool variadic = false;
   const bool hasPrototype = !check(TokenKind::R_PAREN);
 
@@ -501,8 +506,9 @@ Type *Parser::parseFuncType(Type *retType) {
         }
         SourceLoc paramLoc = _cur.loc;
         Qualifiers pq = parseQualifiers();
-        const bool recordSpecifier =
-            check(TokenKind::KW_STRUCT) || check(TokenKind::KW_UNION);
+        const bool tagSpecifier = check(TokenKind::KW_STRUCT) ||
+                                  check(TokenKind::KW_UNION) ||
+                                  check(TokenKind::KW_ENUM);
         Type *ptype = parseTypeSpec();
         if (!ptype) {
           error(_cur.loc, "expected parameter type");
@@ -513,9 +519,7 @@ Type *Parser::parseFuncType(Type *retType) {
         pq.isVolatile =
             pq.isVolatile || trailing.isVolatile || ptype->quals.isVolatile;
         ptype = types.qualified(ptype, pq);
-        auto *body = recordSpecifier && ptype->recordDecl->hasBody()
-                         ? ptype->recordDecl
-                         : nullptr;
+        auto *body = inlineTagBody(ptype, tagSpecifier);
         std::string pname;
         ptype = parseDeclarator(ptype, pname);
         if (!ptype)
@@ -525,12 +529,14 @@ Type *Parser::parseFuncType(Type *retType) {
         param->loc = paramLoc;
         param->name = pname;
         param->type = ptype;
-        param->inlineRecord = body;
+        param->inlineTag = body;
         paramDecls.push_back(param);
+        _typedefs.erase(pname);
       } while (match(TokenKind::COMMA));
     }
   }
 
+  _typedefs = std::move(savedTypedefs);
   expect(TokenKind::R_PAREN, "expected ')'");
   if (_diag.hasErrors())
     return nullptr;
@@ -553,8 +559,12 @@ FuncDecl *Parser::parseFuncDecl(Type *retType, const std::string &name,
   if (check(TokenKind::L_BRACE)) {
     auto savedTypedefs = _typedefs;
 
-    for (auto *param : fn->params)
+    for (auto *param : fn->params) {
       _typedefs.erase(param->name);
+      if (auto *tag = dynamic_cast<EnumDecl *>(param->inlineTag))
+        for (auto *item : tag->enumerators)
+          _typedefs.erase(item->name);
+    }
 
     fn->body = parseCompoundStmt();
     _typedefs = std::move(savedTypedefs);
@@ -582,28 +592,46 @@ VarDecl *Parser::parseVarDecl(Type *baseType, const std::string &name,
   return var;
 }
 
+Decl *Parser::inlineTagBody(Type *base, bool tagSpecifier) const {
+  if (!tagSpecifier)
+    return nullptr;
+  if (base->enumDecl && !base->enumDecl->enumerators.empty())
+    return base->enumDecl;
+  if (base->recordDecl && base->recordDecl->hasBody())
+    return base->recordDecl;
+  return nullptr;
+}
+
 Type *Parser::parseEnum() {
-  expect(TokenKind::KW_ENUM, "expected 'enum'");
-  Type *t = types.make(Type::ENUM);
-
-  if (check(TokenKind::IDENT)) {
-    t->tag = _cur.text;
-    advance();
+  auto *decl = ast.create<EnumDecl>();
+  decl->loc = expect(TokenKind::KW_ENUM, "expected 'enum'").loc;
+  Type *type = types.make(Type::ENUM);
+  type->enumDecl = decl;
+  decl->type = type;
+  if (check(TokenKind::IDENT))
+    decl->name = advance().text;
+  if (!match(TokenKind::L_BRACE)) {
+    if (decl->name.empty())
+      error(_cur.loc, "expected a tag name or '{' after enum");
+    return type;
   }
 
-  if (match(TokenKind::L_BRACE)) {
-    error(_cur.loc, "enum definitions are not implemented yet");
-    int depth = 1;
-    while (depth > 0 && !_cur.isEof()) {
-      if (match(TokenKind::L_BRACE)) {
-        ++depth;
-      } else if (match(TokenKind::R_BRACE)) {
-        --depth;
-      } else {
-        advance();
-      }
+  do {
+    if (!check(TokenKind::IDENT)) {
+      error(_cur.loc, "expected an enumerator name");
+      return type;
     }
-  }
-
-  return t;
+    auto *item = ast.create<EnumConstantDecl>();
+    item->loc = _cur.loc;
+    item->name = advance().text;
+    if (match(TokenKind::ASSIGN)) {
+      item->init = parseExpr(infixPrec(TokenKind::ASSIGN) + 1);
+      if (!item->init || _diag.hasErrors())
+        return type;
+    }
+    decl->enumerators.push_back(item);
+    _typedefs.erase(item->name);
+  } while (match(TokenKind::COMMA) && !check(TokenKind::R_BRACE));
+  expect(TokenKind::R_BRACE, "expected '}' after enumerator list");
+  return type;
 }

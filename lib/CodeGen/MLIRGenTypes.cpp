@@ -18,6 +18,7 @@ mlir::Type MLIRGen::lowerType(const ::Type &type, SourceLoc loc) {
   case Type::USHORT:
     return builder.getIntegerType(target.sizeofShort * 8);
 
+  case Type::ENUM:
   case Type::INT:
   case Type::UINT:
     return builder.getIntegerType(target.sizeofInt * 8);

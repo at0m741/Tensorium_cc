@@ -38,6 +38,7 @@ MLIRGen::generate(const TranslationUnit &unit) {
   llvm::SmallVector<const Decl *> order;
   for (const Decl *decl : unit.decls) {
     if (dynamic_cast<const RecordDecl *>(decl) ||
+        dynamic_cast<const EnumDecl *>(decl) ||
         dynamic_cast<const TypedefDecl *>(decl) ||
         dynamic_cast<const VarDecl *>(decl))
       continue;

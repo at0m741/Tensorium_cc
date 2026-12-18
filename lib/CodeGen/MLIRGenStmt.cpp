@@ -62,6 +62,7 @@ mlir::LogicalResult MLIRGen::emitItems(const std::vector<Node *> &items,
         emitStore(value, address);
       }
     } else if (dynamic_cast<const RecordDecl *>(item) ||
+               dynamic_cast<const EnumDecl *>(item) ||
                dynamic_cast<const TypedefDecl *>(item)) {
       continue;
     } else if (auto *nested = dynamic_cast<const CompoundStmt *>(item)) {

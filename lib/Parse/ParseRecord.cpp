@@ -20,8 +20,9 @@ Type *Parser::parseStructOrUnion() {
   std::vector<FieldDecl *> fields;
   while (!check(TokenKind::R_BRACE) && !_cur.isEof() && !_diag.hasErrors()) {
     Qualifiers quals = parseQualifiers();
-    const bool recordSpecifier =
-        check(TokenKind::KW_STRUCT) || check(TokenKind::KW_UNION);
+    const bool tagSpecifier = check(TokenKind::KW_STRUCT) ||
+                              check(TokenKind::KW_UNION) ||
+                              check(TokenKind::KW_ENUM);
     Type *base = parseTypeSpec();
     if (!base) {
       error(_cur.loc, "expected a field type");
@@ -31,12 +32,10 @@ Type *Parser::parseStructOrUnion() {
     quals.isConst |= trailing.isConst || base->quals.isConst;
     quals.isVolatile |= trailing.isVolatile || base->quals.isVolatile;
     base = types.qualified(base, quals);
-    auto *body = recordSpecifier && base->recordDecl->hasBody()
-                     ? base->recordDecl
-                     : nullptr;
+    auto *body = inlineTagBody(base, tagSpecifier);
     do {
       auto *field = ast.create<FieldDecl>();
-      field->inlineRecord = body;
+      field->inlineTag = body;
       body = nullptr;
       field->type = parseDeclarator(base, field->name, &field->loc);
       if (!field->type || _diag.hasErrors())

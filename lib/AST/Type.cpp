@@ -61,7 +61,8 @@ std::string typeName(const Type *type) {
       name += type->tagName().empty() ? "<anonymous>" : type->tagName();
       break;
     case Type::ENUM:
-      name = "enum " + type->tag;
+      name = "enum ";
+      name += type->tagName().empty() ? "<anonymous>" : type->tagName();
       break;
     case Type::TYPEDEF:
       name = typeName(type->underlying);
@@ -88,10 +89,24 @@ RecordDecl *Type::getRecordDecl() const {
              : nullptr;
 }
 
+EnumDecl *Type::getEnumDecl() const {
+  return isEnum() && enumDecl
+             ? static_cast<EnumDecl *>(enumDecl->canonicalDecl)
+             : nullptr;
+}
+
+Type *Type::enumIntegerType() const {
+  auto *decl = getEnumDecl();
+  return decl ? decl->integerType : nullptr;
+}
+
 const std::string &Type::tagName() const {
   if (auto *record = getRecordDecl())
     return record->name;
-  return tag;
+  if (auto *decl = getEnumDecl())
+    return decl->name;
+  static const std::string empty;
+  return empty;
 }
 
 bool Type::isComplete() const {
@@ -102,7 +117,7 @@ bool Type::isComplete() const {
   if (kind == STRUCT || kind == UNION)
     return getRecordDecl() && getRecordDecl()->isComplete();
   if (kind == ENUM)
-    return defined;
+    return enumIntegerType() != nullptr;
   return true;
 }
 

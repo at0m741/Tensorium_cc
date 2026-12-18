@@ -152,7 +152,8 @@ mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
   const Decl *key = function.canonicalDecl ? function.canonicalDecl : &function;
   const auto kind = function.type->retType->kind;
   // Small integer returns require additional native ABI extension attributes.
-  const bool integerReturn = kind >= Type::INT && kind <= Type::ULONGLONG;
+  const bool integerReturn =
+      (kind >= Type::INT && kind <= Type::ULONGLONG) || kind == Type::ENUM;
   if (!integerReturn && !function.type->retType->isVoid() &&
       !function.type->retType->isPointer()) {
     diag.error(function.loc, "MLIR generation is not implemented "
