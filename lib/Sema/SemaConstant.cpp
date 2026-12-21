@@ -2,17 +2,18 @@
 #include "cc1/Sema/Sema.hpp"
 #include <limits>
 
-std::optional<std::int64_t> Sema::requireIntegerConstant(Expr *&expr,
-                                                         const char *context) {
-  if (!analyzeExpr(expr))
+std::optional<IntegerConstant> Sema::checkIntegerConstant(Expr *&expr,
+                                                          const char *context,
+                                                          Type *destination) {
+  auto *type = analyzeExpr(expr);
+  if (!type)
     return std::nullopt;
+  // Evaluate the expression in its own type before converting the result.
+  if (destination && type->isIntegral() && !compatible(type, destination))
+    cast(expr, destination, ImplicitCastKind::Arithmetic);
   auto result = evaluateIntegerConstant(*expr, target);
-  if (result.value) {
-    auto value = result.value->asInt64();
-    if (!value)
-      fail(expr->loc, std::string(context) + " is too large");
-    return value;
-  }
+  if (result.value)
+    return result.value;
   switch (result.error) {
   case ConstantEvalError::SignedOverflow:
     fail(expr->loc, std::string("signed overflow in ") + context);
@@ -29,6 +30,17 @@ std::optional<std::int64_t> Sema::requireIntegerConstant(Expr *&expr,
     break;
   }
   return std::nullopt;
+}
+
+std::optional<std::int64_t> Sema::requireIntegerConstant(Expr *&expr,
+                                                         const char *context) {
+  auto constant = checkIntegerConstant(expr, context);
+  if (!constant)
+    return std::nullopt;
+  auto value = constant->asInt64();
+  if (!value)
+    fail(expr->loc, std::string(context) + " is too large");
+  return value;
 }
 
 bool Sema::checkArrayBound(Type &array) {

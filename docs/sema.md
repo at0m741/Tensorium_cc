@@ -248,9 +248,19 @@ declaration and shares the result with copies of a typedef. Bounds must be
 positive and fit the AST's `int` size field. Integer constant expressions that
 evaluate to zero can initialize a null pointer. See the [C fixtures](../Tests/Enums/).
 
+### Switch statements
+
+[Switch analysis](../lib/Sema/SemaSwitch.cpp) applies integer promotions to the
+controlling expression. Each case must have an integer constant expression.
+Sema converts the result to the promoted type before checking for duplicates.
+For example, `-1` and `0xffffffffu` collide for a 32-bit unsigned selector.
+Labels belong to the innermost switch, including labels inside a nested loop.
+Each switch may have one default label. Under C99 a label precedes a statement.
+Use a block or an empty statement before a declaration.
+
 ### Remaining limits
 
-Additional control-flow syntax (`do`, `switch`, `goto`), variable-length arrays
+Additional control-flow syntax (`do`, `goto`), variable-length arrays
 and full C99 constant-expression checking remain unsupported. Sema rejects
 unsupported statements and member access on incomplete records.
 The lexer stores integer magnitudes in `unsigned long long`.

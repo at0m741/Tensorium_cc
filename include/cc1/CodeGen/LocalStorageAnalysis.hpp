@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <vector>
 
 struct Decl;
 struct Expr;
@@ -11,8 +12,7 @@ class LocalStorageAnalysis {
 public:
   // Analyze a function after semantic analysis.
   void analyze(const FuncDecl &function);
-  // Only read-only scalar parameters without an observable address can use SSA.
-  // Locals and unknown declarations conservatively require memory storage.
+  // SSA requires an initializer that dominates every use.
   bool needsStorage(const Decl *decl) const;
 
 private:
@@ -23,6 +23,7 @@ private:
   };
 
   std::unordered_map<const Decl *, Usage> usage;
+  std::vector<const Decl *> *switchLocals = nullptr;
 
   const Decl *initializingDecl = nullptr;
   bool conservative = false;

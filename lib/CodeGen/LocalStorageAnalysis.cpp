@@ -36,15 +36,21 @@ void LocalStorageAnalysis::visitNode(const Node *node) {
   if (auto *expr = dynamic_cast<const Expr *>(node)) {
     visitExpr(expr);
   } else if (auto *block = dynamic_cast<const CompoundStmt *>(node)) {
+    auto depth = switchLocals ? switchLocals->size() : 0;
     for (const auto *item : block->items)
       visitNode(item);
+    if (switchLocals && switchLocals->size() > depth)
+      switchLocals->resize(depth);
   } else if (auto *var = dynamic_cast<const VarDecl *>(node)) {
     const bool automatic = var->sc == StorageClass::NONE ||
                            var->sc == StorageClass::AUTO ||
                            var->sc == StorageClass::REGISTER;
 
-    if (!var->isGlobal && automatic && var->init)
+    if (!var->isGlobal && automatic && var->init) {
       usage.emplace(var, Usage{});
+      if (switchLocals)
+        switchLocals->push_back(var);
+    }
 
     const Decl *previous = initializingDecl;
     initializingDecl = var;
@@ -54,6 +60,21 @@ void LocalStorageAnalysis::visitNode(const Node *node) {
     visitExpr(stmt->expr);
   } else if (auto *stmt = dynamic_cast<const ReturnStmt *>(node)) {
     visitExpr(stmt->value);
+  } else if (auto *stmt = dynamic_cast<const SwitchStmt *>(node)) {
+    visitExpr(stmt->cond);
+    auto *outer = switchLocals;
+    std::vector<const Decl *> locals;
+    switchLocals = &locals;
+    visitNode(stmt->body);
+    switchLocals = outer;
+  } else if (auto *stmt = dynamic_cast<const SwitchLabel *>(node)) {
+    // Dispatch to this label can skip any still-visible local initializer.
+    if (switchLocals) {
+      for (auto *decl : *switchLocals)
+        usage.erase(decl);
+      switchLocals->clear();
+    }
+    visitNode(stmt->stmt);
   } else if (auto *stmt = dynamic_cast<const IfStmt *>(node)) {
     visitExpr(stmt->cond);
     visitNode(stmt->then);
@@ -62,11 +83,14 @@ void LocalStorageAnalysis::visitNode(const Node *node) {
     visitExpr(stmt->cond);
     visitNode(stmt->body);
   } else if (auto *stmt = dynamic_cast<const ForStmt *>(node)) {
+    auto depth = switchLocals ? switchLocals->size() : 0;
     for (auto *init : stmt->init)
       visitNode(init);
     visitExpr(stmt->cond);
     visitExpr(stmt->incr);
     visitNode(stmt->body);
+    if (switchLocals && switchLocals->size() > depth)
+      switchLocals->resize(depth);
   } else if (!dynamic_cast<const BreakStmt *>(node) &&
              !dynamic_cast<const ContinueStmt *>(node) &&
              !dynamic_cast<const RecordDecl *>(node) &&

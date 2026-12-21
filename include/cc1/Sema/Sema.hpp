@@ -1,5 +1,6 @@
 #pragma once
 #include "cc1/AST/ASTContext.hpp"
+#include "cc1/AST/ConstantExpr.hpp"
 #include "cc1/Basic/Diagnostic.hpp"
 #include "cc1/Basic/TargetInfo.hpp"
 #include "cc1/Sema/SymbolTable.hpp"
@@ -29,6 +30,12 @@ private:
   std::unordered_map<const Decl *, std::vector<VarDecl *>> arrayDeclarations;
   FuncDecl *currentFunction = nullptr;
   unsigned loopDepth = 0;
+  struct SwitchContext {
+    SwitchStmt *stmt;
+    std::unordered_map<std::uint64_t, CaseStmt *> values;
+    DefaultStmt *defaultLabel = nullptr;
+  };
+  SwitchContext *currentSwitch = nullptr;
   unsigned unevaluatedDepth = 0;
 
   bool declare(Decl *decl, bool global, Scope *parameters = nullptr);
@@ -38,6 +45,9 @@ private:
   void analyzeFunction(FuncDecl *fn, Scope parameters);
   void analyzeBlock(CompoundStmt *block, bool nested = true);
   void analyzeNode(Node *node);
+  void analyzeSwitch(SwitchStmt *stmt);
+  void analyzeCase(CaseStmt *label);
+  void analyzeDefault(DefaultStmt *label);
   Type *analyzeExpr(Expr *&expr);
   Type *analyzeUnary(UnaryExpr *expr);
   Type *analyzeBinary(BinaryExpr *expr);
@@ -49,6 +59,9 @@ private:
   bool checkRecordBody(RecordDecl &record);
   bool checkEnumBody(EnumDecl &decl);
   bool checkArrayBound(Type &array);
+  std::optional<IntegerConstant>
+  checkIntegerConstant(Expr *&expr, const char *context,
+                       Type *destination = nullptr);
   std::optional<std::int64_t> requireIntegerConstant(Expr *&expr,
                                                      const char *context);
   bool validateType(Type *type, SourceLoc loc);

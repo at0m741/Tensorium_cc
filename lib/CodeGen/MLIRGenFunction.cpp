@@ -2,7 +2,9 @@
 #include "cc1/CodeGen/MLIRGen.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
+#include "mlir/IR/RegionGraphTraits.h"
 #include "tensorium/Support/Builders.h"
+#include "llvm/ADT/DepthFirstIterator.h"
 #include "llvm/ADT/SmallVector.h"
 
 mlir::LogicalResult MLIRGen::emitFunction(const FuncDecl &function) {
@@ -16,7 +18,9 @@ mlir::LogicalResult MLIRGen::emitFunction(const FuncDecl &function) {
     op.setPublic();
   values.clear();
   storage.clear();
-  loopTargets.clear();
+  controlTargets.clear();
+  pendingLabels.clear();
+  hasDetachedBlocks = false;
   if (function.params.size() != entry->getNumArguments()) {
     diag.error(function.loc, "MLIR parameter count mismatch");
     return mlir::failure();
@@ -41,6 +45,27 @@ mlir::LogicalResult MLIRGen::emitFunction(const FuncDecl &function) {
     return mlir::failure();
   }
   auto *exitBlock = builder.getInsertionBlock();
+  if (hasDetachedBlocks) {
+    // A case can enter the middle of a statement. Only discard unreachable
+    // prefixes after every label and back edge in the function is connected.
+    llvm::df_iterator_default_set<mlir::Block *, 16> reachable;
+    for (auto *block : llvm::depth_first_ext(entry, reachable))
+      (void)block;
+    bool fallsThrough = reachable.contains(exitBlock);
+    builder.clearInsertionPoint();
+    for (auto &block : llvm::make_early_inc_range(op.getBody())) {
+      if (!reachable.contains(&block)) {
+        block.dropAllDefinedValueUses();
+        block.erase();
+      }
+    }
+    if (!fallsThrough) {
+      values.clear();
+      storage.clear();
+      return mlir::success();
+    }
+    builder.setInsertionPointToEnd(exitBlock);
+  }
 
   if (exitBlock->empty() ||
       !exitBlock->back().hasTrait<mlir::OpTrait::IsTerminator>()) {
@@ -170,7 +195,8 @@ mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
   llvm::SmallVector<mlir::Type> params, results;
   for (const Type *param : function.type->params) {
     if (param->getRecordDecl()) {
-      diag.error(function.loc, "passing records by value requires ABI lowering");
+      diag.error(function.loc,
+                 "passing records by value requires ABI lowering");
       return mlir::failure();
     }
     if (param->quals.isVolatile) {

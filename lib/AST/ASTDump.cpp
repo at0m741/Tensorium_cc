@@ -105,6 +105,17 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
     out << "ReturnStmt\n";
     child(ret->value);
 
+  } else if (auto *stmt = dynamic_cast<const SwitchStmt *>(node)) {
+    out << "SwitchStmt\n";
+    child(stmt->cond);
+    child(stmt->body);
+  } else if (auto *label = dynamic_cast<const CaseStmt *>(node)) {
+    out << "CaseStmt\n";
+    child(label->value);
+    child(label->stmt);
+  } else if (auto *label = dynamic_cast<const DefaultStmt *>(node)) {
+    out << "DefaultStmt\n";
+    child(label->stmt);
   } else if (auto *stmt = dynamic_cast<const IfStmt *>(node)) {
     out << "IfStmt\n";
     child(stmt->cond);

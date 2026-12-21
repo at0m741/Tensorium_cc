@@ -2,6 +2,7 @@
 """Exercise the native driver using real C fixtures and native tool processes."""
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -56,6 +57,18 @@ class Tests:
         for source in sorted(fixtures.glob("*.c")):
             self.driver("-O2", source, "-o", "operators")
             self.run([self.directory / "operators"])
+
+    def switch(self):
+        fixtures = self.fixtures.parent.parent / "Switch" / "valid"
+        ir = self.run([self.args.cc1, "--emit-mlir", fixtures / "dispatch.c"]).stdout
+        dispatch = ir.split("func.func @main")[0]
+        assert "cf.switch" in dispatch and "tensorium.alloca" not in dispatch, ir
+        targets = re.findall(r"^\s*[01]:\s*(\^\w+)", dispatch, re.MULTILINE)
+        assert len(targets) == 2 and targets[0] == targets[1], ir
+        for source in sorted(fixtures.glob("*.c")):
+            for optimization in ("-O0", "-O2"):
+                self.driver(optimization, source, "-o", "switch-program")
+                self.run([self.directory / "switch-program"])
 
     def literals(self):
         fixtures = self.fixtures.parent.parent / "CodeGen" / "Literals" / "valid"

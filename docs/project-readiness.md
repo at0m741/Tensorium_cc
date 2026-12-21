@@ -61,15 +61,16 @@ Check empty input, a missing file and a normal run.
   validate `restrict` contracts. Check linkage across translation units.
 - [x] Support [enum definitions and constant array bounds](../Tests/Enums/).
   Check overflow, duplicate names and invalid expressions.
-- [ ] Evaluate integer constant expressions in case labels and diagnose
+- [x] Evaluate integer constant expressions in case labels and diagnose
   duplicate values after conversion to the promoted controlling type.
 - [ ] Extend [initializers](../Tests/CodeGen/Initializers/) to `struct` and
   `union`, nested arrays, pointer tables, `{0}`, `.field =` and `[index] =`.
   Test automatic and global objects, omitted elements and excess entries.
 - [ ] Support compound literals, including taking the address of a temporary
   record with block scope.
-- [ ] Lower `switch`, `case`, `default`, fallthrough, `do ... while`, labels
-  and `goto`. Test `break` and `continue` inside nested loops and switches.
+- [x] Lower [switch statements](../Tests/Switch/), including fallthrough,
+  nested labels, `break` and `continue` inside loops.
+- [ ] Lower `do ... while`, named labels and `goto`.
 - [ ] Emit persistent local `static` objects. Test repeated calls and two
   functions with identically named locals.
 

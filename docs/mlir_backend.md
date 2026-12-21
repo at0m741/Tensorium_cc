@@ -34,6 +34,18 @@ The existing raw-IR and native regression cases are documented in
 variables, direct `i1` generation for remaining conditions and Tensorium
 promotion interfaces remain future work.
 
+[Switch lowering](../lib/CodeGen/MLIRGenSwitch.cpp) evaluates the selector
+once and emits `cf.switch`. Consecutive labels share a destination. An
+unterminated arm branches to the next label in source order. A switch supplies
+its own `break` destination and inherits the enclosing loop's `continue`
+destination. Locals whose initialization a label can bypass use entry storage.
+
+The MLIR text printer writes unsigned case values while the reader expects
+signed integers. For cases with the high bit set, CodeGen flips that bit in
+both the selector and the case keys. Mixed sets use a second dispatch on a
+miss in the first group. The [width regression](../Tests/Switch/valid/width.c)
+checks 32-bit and 64-bit keys through the textual LLVM conversion pipeline.
+
 Integer arithmetic uses signed/unsigned `arith` operations selected from the
 typed AST. `MLIRGenExprControlFlow.cpp` emits `&&`, `||` and `?:` as `cf` branches
 with merge-block arguments, so branch values stay in SSA without speculative

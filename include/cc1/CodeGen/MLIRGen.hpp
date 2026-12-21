@@ -30,12 +30,14 @@ private:
   DiagnosticEngine &diag;
   const TargetInfo &target;
 
-  struct LoopTargets {
+  struct ControlTargets {
     mlir::Block *breakTarget;
     mlir::Block *continueTarget;
   };
 
-  std::vector<LoopTargets> loopTargets;
+  std::vector<ControlTargets> controlTargets;
+  llvm::DenseMap<const Node *, mlir::Block *> pendingLabels;
+  bool hasDetachedBlocks = false;
 
   llvm::DenseMap<const Decl *, mlir::Value> values;
   llvm::DenseMap<const Decl *, Address> storage;
@@ -95,6 +97,8 @@ private:
                                 mlir::func::FuncOp function);
   mlir::LogicalResult emitBlock(const CompoundStmt &block,
                                 mlir::func::FuncOp function);
+  mlir::LogicalResult emitSwitch(const SwitchStmt &stmt,
+                                 mlir::func::FuncOp function);
   mlir::LogicalResult emitIf(const IfStmt &stmt, mlir::func::FuncOp function);
   mlir::Value emitCondition(const Expr &expr);
   mlir::LogicalResult emitWhile(const WhileStmt &stmt,

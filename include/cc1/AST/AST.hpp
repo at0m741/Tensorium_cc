@@ -1,6 +1,7 @@
 #pragma once
 #include "cc1/Basic/SourceLocation.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -220,18 +221,22 @@ struct LabelStmt : Stmt {
   Stmt *stmt = nullptr;
 };
 
+struct SwitchLabel : Stmt {
+  Stmt *stmt = nullptr;
+};
+
+struct CaseStmt : SwitchLabel {
+  Expr *value = nullptr;
+  std::uint64_t convertedValue = 0;
+};
+
+struct DefaultStmt : SwitchLabel {};
+
 struct SwitchStmt : Stmt {
   Expr *cond = nullptr;
   Stmt *body = nullptr;
-};
-
-struct CaseStmt : Stmt {
-  Expr *value = nullptr;
-  Stmt *stmt = nullptr;
-};
-
-struct DefaultStmt : Stmt {
-  Stmt *stmt = nullptr;
+  // Sema indexes labels belonging to this switch, including nested blocks.
+  std::vector<SwitchLabel *> labels;
 };
 
 enum class StorageClass { NONE, AUTO, REGISTER, STATIC, EXTERN, TYPEDEF };

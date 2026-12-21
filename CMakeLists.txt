@@ -76,6 +76,7 @@ cc1_add_module(cc1_sema
   lib/Sema/SemaRecord.cpp
   lib/Sema/SemaInit.cpp
   lib/Sema/SemaStmt.cpp
+  lib/Sema/SemaSwitch.cpp
   lib/Sema/SemaExpr.cpp
   lib/Sema/SemaConversions.cpp
   lib/Sema/SemaDiagnostics.cpp
@@ -150,6 +151,7 @@ if(CC1_ENABLE_MLIR)
     lib/CodeGen/MLIRGenExprControlFlow.cpp
     lib/CodeGen/MLIRGenBinary.cpp
     lib/CodeGen/MLIRGenControlFlow.cpp
+    lib/CodeGen/MLIRGenSwitch.cpp
     lib/CodeGen/MLIRGenFunction.cpp
     lib/CodeGen/MLIRGenStmt.cpp
     lib/CodeGen/MLIRGenMemory.cpp

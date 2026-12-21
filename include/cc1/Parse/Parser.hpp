@@ -71,6 +71,8 @@ private:
   Stmt *parseStmt();
   CompoundStmt *parseCompoundStmt();
   IfStmt *parseIfStmt();
+  SwitchStmt *parseSwitchStmt();
+  Stmt *parseSwitchLabel();
   WhileStmt *parseWhileStmt();
   ForStmt *parseForStmt();
   ReturnStmt *parseReturnStmt();

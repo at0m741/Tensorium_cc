@@ -14,6 +14,10 @@ ReturnStmt *Parser::parseReturnStmt() {
 }
 
 Stmt *Parser::parseStmt() {
+  if (check(TokenKind::KW_SWITCH))
+    return parseSwitchStmt();
+  if (check(TokenKind::KW_CASE) || check(TokenKind::KW_DEFAULT))
+    return parseSwitchLabel();
   if (check(TokenKind::KW_IF))
     return parseIfStmt();
   if (check(TokenKind::KW_WHILE))
@@ -79,6 +83,54 @@ CompoundStmt *Parser::parseCompoundStmt() {
   _typedefs = std::move(savedTypedefs);
 
   return block;
+}
+
+SwitchStmt *Parser::parseSwitchStmt() {
+  auto *stmt = ast.create<SwitchStmt>();
+  stmt->loc = advance().loc;
+  expect(TokenKind::L_PAREN, "expected '(' after switch");
+  if (_diag.hasErrors())
+    return nullptr;
+  auto savedTypedefs = _typedefs;
+  stmt->cond = parseExpr();
+  if (!_diag.hasErrors())
+    expect(TokenKind::R_PAREN, "expected ')' after switch condition");
+  if (!_diag.hasErrors())
+    stmt->body = parseStmt();
+  _typedefs = std::move(savedTypedefs);
+  return _diag.hasErrors() ? nullptr : stmt;
+}
+
+Stmt *Parser::parseSwitchLabel() {
+  auto token = advance();
+  Expr *value = nullptr;
+  if (token.is(TokenKind::KW_CASE)) {
+    value = parseExpr(infixPrec(TokenKind::ASSIGN) + 1);
+    if (!value || _diag.hasErrors())
+      return nullptr;
+  }
+  expect(TokenKind::COLON, value ? "expected ':' after case value"
+                                 : "expected ':' after default");
+  if (_diag.hasErrors())
+    return nullptr;
+  if (check(TokenKind::R_BRACE) || isTypeName() || _cur.isEof()) {
+    error(_cur.loc, "expected a statement after switch label");
+    return nullptr;
+  }
+  auto *body = parseStmt();
+  if (!body || _diag.hasErrors())
+    return nullptr;
+  if (value) {
+    auto *label = ast.create<CaseStmt>();
+    label->loc = token.loc;
+    label->value = value;
+    label->stmt = body;
+    return label;
+  }
+  auto *label = ast.create<DefaultStmt>();
+  label->loc = token.loc;
+  label->stmt = body;
+  return label;
 }
 
 IfStmt *Parser::parseIfStmt() {

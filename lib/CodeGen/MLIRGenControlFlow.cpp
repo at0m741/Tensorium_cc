@@ -157,12 +157,12 @@ mlir::LogicalResult MLIRGen::emitWhile(const WhileStmt &stmt,
 #endif
 
   builder.setInsertionPointToStart(bodyBlock);
-  loopTargets.push_back({exitBlock, conditionBlock});
+  controlTargets.push_back({exitBlock, conditionBlock});
   CompoundStmt wrapper;
   wrapper.items.push_back(stmt.body);
   mlir::LogicalResult result = emitBlock(wrapper, function);
 
-  loopTargets.pop_back();
+  controlTargets.pop_back();
 
   if (mlir::failed(result))
     return mlir::failure();
@@ -222,13 +222,13 @@ mlir::LogicalResult MLIRGen::emitFor(const ForStmt &stmt,
   }
 
   builder.setInsertionPointToStart(bodyBlock);
-  loopTargets.push_back({exitBlock, incrementBlock});
+  controlTargets.push_back({exitBlock, incrementBlock});
 
   CompoundStmt body;
   body.items.push_back(stmt.body);
   mlir::LogicalResult result = emitBlock(body, function);
 
-  loopTargets.pop_back();
+  controlTargets.pop_back();
   if (mlir::failed(result))
     return mlir::failure();
 

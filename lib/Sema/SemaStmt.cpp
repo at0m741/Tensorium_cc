@@ -48,9 +48,15 @@ void Sema::analyzeNode(Node *node) {
     if (stmt->els)
       analyzeNode(stmt->els);
 
+  } else if (auto *stmt = dynamic_cast<SwitchStmt *>(node)) {
+    analyzeSwitch(stmt);
+  } else if (auto *label = dynamic_cast<CaseStmt *>(node)) {
+    analyzeCase(label);
+  } else if (auto *label = dynamic_cast<DefaultStmt *>(node)) {
+    analyzeDefault(label);
   } else if (auto *stmt = dynamic_cast<BreakStmt *>(node)) {
-    if (loopDepth == 0)
-      fail(stmt->loc, "break outside loop");
+    if (loopDepth == 0 && !currentSwitch)
+      fail(stmt->loc, "break outside loop or switch");
 
   } else if (auto *stmt = dynamic_cast<ContinueStmt *>(node)) {
     if (loopDepth == 0)

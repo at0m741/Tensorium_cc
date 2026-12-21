@@ -2,6 +2,7 @@
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/ControlFlow/IR/ControlFlowOps.h"
 #include "mlir/Dialect/MemRef/IR/MemRef.h"
+#include "tensorium/Support/Builders.h"
 #include "llvm/ADT/SmallVector.h"
 
 mlir::LogicalResult MLIRGen::emitBlock(const CompoundStmt &block,
@@ -13,9 +14,32 @@ mlir::LogicalResult MLIRGen::emitItems(const std::vector<Node *> &items,
                                        mlir::func::FuncOp function) {
   for (const Node *item : items) {
     auto *insertionBlock = builder.getInsertionBlock();
-    if (!insertionBlock->empty() &&
-        insertionBlock->back().hasTrait<mlir::OpTrait::IsTerminator>())
+    bool terminated =
+        !insertionBlock->empty() &&
+        insertionBlock->back().hasTrait<mlir::OpTrait::IsTerminator>();
+    if (terminated && pendingLabels.empty())
       break;
+    if (auto *nested = dynamic_cast<const CompoundStmt *>(item)) {
+      if (mlir::failed(emitBlock(*nested, function)))
+        return mlir::failure();
+      continue;
+    }
+    if (auto *destination = pendingLabels.lookup(item)) {
+      pendingLabels.erase(item);
+      if (!terminated && insertionBlock != destination)
+        tensorium::createOp<mlir::cf::BranchOp>(
+            builder, builder.getUnknownLoc(), destination);
+      builder.setInsertionPointToStart(destination);
+      auto *label = static_cast<const SwitchLabel *>(item);
+      if (mlir::failed(emitItems({label->stmt}, function)))
+        return mlir::failure();
+      continue;
+    }
+    if (terminated) {
+      // A later label may enter a nested if or loop, or bypass a declaration.
+      builder.createBlock(&function.getBody());
+      hasDetachedBlocks = true;
+    }
     if (auto *var = dynamic_cast<const VarDecl *>(item)) {
       if (var->isGlobal || var->type->quals.isVolatile ||
           var->sc == StorageClass::STATIC || var->sc == StorageClass::EXTERN) {
@@ -65,8 +89,8 @@ mlir::LogicalResult MLIRGen::emitItems(const std::vector<Node *> &items,
                dynamic_cast<const EnumDecl *>(item) ||
                dynamic_cast<const TypedefDecl *>(item)) {
       continue;
-    } else if (auto *nested = dynamic_cast<const CompoundStmt *>(item)) {
-      if (mlir::failed(emitBlock(*nested, function)))
+    } else if (auto *stmt = dynamic_cast<const SwitchStmt *>(item)) {
+      if (mlir::failed(emitSwitch(*stmt, function)))
         return mlir::failure();
     } else if (auto *stmt = dynamic_cast<const ExprStmt *>(item)) {
       if (!stmt->expr)
@@ -83,32 +107,20 @@ mlir::LogicalResult MLIRGen::emitItems(const std::vector<Node *> &items,
       if (mlir::failed(emitFor(*stmt, function)))
         return mlir::failure();
     } else if (auto *stmt = dynamic_cast<const BreakStmt *>(item)) {
-      if (loopTargets.empty()) {
-        diag.error(stmt->loc, "MLIR break outside loop");
+      if (controlTargets.empty()) {
+        diag.error(stmt->loc, "MLIR break outside loop or switch");
         return mlir::failure();
       }
-
-#if LLVM_VERSION_MAJOR >= 22
-      mlir::cf::BranchOp::create(builder, builder.getUnknownLoc(),
-                                 loopTargets.back().breakTarget);
-#else
-      builder.create<mlir::cf::BranchOp>(builder.getUnknownLoc(),
-                                         loopTargets.back().breakTarget);
-#endif
-
+      tensorium::createOp<mlir::cf::BranchOp>(
+          builder, builder.getUnknownLoc(), controlTargets.back().breakTarget);
     } else if (auto *stmt = dynamic_cast<const ContinueStmt *>(item)) {
-      if (loopTargets.empty()) {
+      if (controlTargets.empty() || !controlTargets.back().continueTarget) {
         diag.error(stmt->loc, "MLIR continue outside loop");
         return mlir::failure();
       }
-
-#if LLVM_VERSION_MAJOR >= 22
-      mlir::cf::BranchOp::create(builder, builder.getUnknownLoc(),
-                                 loopTargets.back().continueTarget);
-#else
-      builder.create<mlir::cf::BranchOp>(builder.getUnknownLoc(),
-                                         loopTargets.back().continueTarget);
-#endif
+      tensorium::createOp<mlir::cf::BranchOp>(
+          builder, builder.getUnknownLoc(),
+          controlTargets.back().continueTarget);
     } else if (auto *ret = dynamic_cast<const ReturnStmt *>(item)) {
       llvm::SmallVector<mlir::Value> operands;
       if (ret->value) {
