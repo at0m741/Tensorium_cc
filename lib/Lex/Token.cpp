@@ -176,6 +176,10 @@ const char *tokenKindName(TokenKind k) {
     return "END_OF_FILE";
   case TokenKind::ERROR:
     return "ERROR";
+  case TokenKind::PRAGMA_TENSORIUM_BEGIN:
+    return "PRAGMA_TENSORIUM_BEGIN";
+  case TokenKind::PRAGMA_END:
+    return "PRAGMA_END";
   default:
     return "UNKNOWN";
   }

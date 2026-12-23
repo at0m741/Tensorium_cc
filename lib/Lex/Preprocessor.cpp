@@ -869,12 +869,13 @@ bool Preprocessor::process(const SourceFile &file, unsigned depth,
       if (!header)
         return false;
       auto *included = _sources.load(header->path, loc);
-      if (!included || !process(*included, depth + 1, loc, header->nextDir,
-                                header->system))
+      if (!included ||
+          !process(*included, depth + 1, loc, header->nextDir, header->system))
         return false;
-    } else if (directive == "pragma" && args.size() == 1 &&
-               args[0].text == "once") {
-      _once.insert(&file);
+    } else if (directive == "pragma") {
+      if (!handlePragma(file, args, loc))
+        return false;
+
     } else if (directive == "error" || directive == "warning") {
       std::string message;
       for (const auto &arg : args) {
@@ -921,7 +922,14 @@ Token Preprocessor::next() {
     return Token(TokenKind::END_OF_FILE, "", _end);
   if (_cursor == _output.size())
     return Token(TokenKind::END_OF_FILE, "", _end);
+
   auto convert = [&](const PPToken &raw) {
+    if (raw.kind == PPToken::PragmaTensoriumBegin)
+      return Token(TokenKind::PRAGMA_TENSORIUM_BEGIN, raw.text, raw.loc);
+
+    if (raw.kind == PPToken::PragmaEnd)
+      return Token(TokenKind::PRAGMA_END, raw.text, raw.loc);
+
     Lexer lexer(raw.text, raw.loc.filename, _diag, _options, raw.loc,
                 raw.spellingLocations);
     Token token = lexer.next();
@@ -934,7 +942,6 @@ Token Preprocessor::next() {
     return token;
   };
   Token token = convert(_output[_cursor++]);
-  // Phase 6 follows expansion: decode each literal before joining its bytes.
   while (token.kind == TokenKind::STRING_LIT && _cursor < _output.size() &&
          _output[_cursor].kind == PPToken::String) {
     const auto part = convert(_output[_cursor++]);
@@ -949,18 +956,94 @@ Token Preprocessor::next() {
 std::string Preprocessor::text() {
   if (!run())
     return {};
+
   std::string result;
   SourceLoc previous{};
+  bool inPragma = false;
+
   for (const auto &token : _output) {
-    if (!result.empty())
-      result += previous.filename != token.loc.filename ||
-                        previous.line != token.loc.line
-                    ? '\n'
-                    : ' ';
+    if (token.kind == PPToken::PragmaTensoriumBegin) {
+      if (!result.empty() && result.back() != '\n')
+        result += '\n';
+
+      result += token.text;
+      inPragma = true;
+      continue;
+    }
+
+    if (token.kind == PPToken::PragmaEnd) {
+      result += '\n';
+      inPragma = false;
+      continue;
+    }
+
+    if (!result.empty() && result.back() != '\n') {
+      bool newLine = previous.filename != token.loc.filename ||
+                     previous.line != token.loc.line;
+
+      result += (!inPragma && newLine) ? '\n' : ' ';
+    }
+
     result += token.text;
     previous = token.loc;
   }
-  if (!result.empty())
+
+  if (!result.empty() && result.back() != '\n')
     result += '\n';
+
   return result;
+}
+bool Preprocessor::handlePragma(const SourceFile &file,
+                                const std::vector<PPToken> &args,
+                                SourceLoc loc) {
+
+  if (args.empty())
+    return true;
+
+  const auto &name = args.front();
+
+  if (name.text == "once") {
+    if (args.size() != 1) {
+      _diag.error(loc, "unexpected tokens after #pragma once");
+      return false;
+    }
+
+    _once.insert(&file);
+    return true;
+  }
+
+  if (name.text == "tensorium")
+    return handleTensoriumPragma(args, loc);
+
+  _diag.error(name.loc, "unsupported pragma '" + name.text + "'");
+
+  return false;
+}
+
+bool Preprocessor::handleTensoriumPragma(const std::vector<PPToken> &args,
+                                         SourceLoc loc) {
+
+  if (args.size() < 2) {
+    _diag.error(loc, "expected a directive after #pragma tensorium");
+    return false;
+  }
+
+  PPToken begin{};
+  begin.kind = PPToken::PragmaTensoriumBegin;
+  begin.text = "#pragma tensorium";
+  begin.loc = loc;
+
+  _output.push_back(std::move(begin));
+
+  // Preserve the original tokens and their source locations.
+  _output.insert(_output.end(), args.begin() + 1, args.end());
+
+  PPToken end{};
+  end.kind = PPToken::PragmaEnd;
+  end.text = "";
+  end.loc = args.back().loc;
+
+  _output.push_back(std::move(end));
+
+  return true;
 }

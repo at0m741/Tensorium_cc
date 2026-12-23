@@ -111,6 +111,9 @@ enum class TokenKind {
 
   OP_END,
 
+  PRAGMA_TENSORIUM_BEGIN,
+  PRAGMA_END,
+
   END_OF_FILE,
   ERROR,
 };

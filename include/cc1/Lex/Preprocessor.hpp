@@ -16,7 +16,10 @@ struct PPToken {
     Header,
     Punct,
     Other,
-    Newline
+    Newline,
+
+    PragmaTensoriumBegin,
+    PragmaEnd
   };
   Kind kind;
   std::string text;
@@ -81,9 +84,13 @@ private:
   bool isPredefined(const std::string &name) const;
   bool isDefined(const std::string &name) const;
   PPToken predefined(const PPToken &token) const;
-  bool condition(const std::vector<PPToken> &input, SourceLoc loc,
-                 bool &result, const SourceFile &file, size_t nextDir);
+  bool condition(const std::vector<PPToken> &input, SourceLoc loc, bool &result,
+                 const SourceFile &file, size_t nextDir);
   std::optional<Header> findHeader(const SourceFile &file,
-                                   std::vector<PPToken> arguments, SourceLoc loc,
-                                   size_t nextDir, bool next, bool probe);
+                                   std::vector<PPToken> arguments,
+                                   SourceLoc loc, size_t nextDir, bool next,
+                                   bool probe);
+  bool handlePragma(const SourceFile &file, const std::vector<PPToken> &args,
+                    SourceLoc loc);
+  bool handleTensoriumPragma(const std::vector<PPToken> &args, SourceLoc loc);
 };
