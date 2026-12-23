@@ -14,6 +14,8 @@ ReturnStmt *Parser::parseReturnStmt() {
 }
 
 Stmt *Parser::parseStmt() {
+  if (check(TokenKind::PRAGMA_TENSORIUM_BEGIN))
+    return parsePragmaStmt();
   if (check(TokenKind::KW_SWITCH))
     return parseSwitchStmt();
   if (check(TokenKind::KW_CASE) || check(TokenKind::KW_DEFAULT))

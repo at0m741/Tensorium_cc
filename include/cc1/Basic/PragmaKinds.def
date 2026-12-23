@@ -1,0 +1,3 @@
+TENSORIUM_LOOP_PRAGMA(Analyze,   "analyze")
+TENSORIUM_LOOP_PRAGMA(Preserve,  "preserve")
+TENSORIUM_LOOP_PRAGMA(Vectorize, "vectorize")

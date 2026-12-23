@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <optional>
 
 class ParserTestHelper;
 
@@ -86,4 +87,6 @@ private:
   int infixPrec(TokenKind k) const;
   bool isRightAssoc(TokenKind k) const;
   BinaryOp tokenToBinaryOp(TokenKind k) const;
+  Stmt *parsePragmaStmt();
+  std::optional<LoopPragma> parseLoopPragma();
 };

@@ -1,4 +1,5 @@
 #pragma once
+#include "cc1/AST/Pragma.hpp"
 #include "cc1/Basic/SourceLocation.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -201,7 +202,7 @@ struct DoWhileStmt : Stmt {
 };
 
 struct ForStmt : Stmt {
-  // Empty, one expression statement, or declarations in source order.
+  std::vector<LoopPragma> pragmas;
   std::vector<Node *> init;
   Expr *cond = nullptr;
   Expr *incr = nullptr;
@@ -287,7 +288,8 @@ struct RecordDecl : Decl {
   const std::vector<FieldDecl *> &getFields() const;
   FieldDecl *findField(const std::string &name) const;
 
-  // Link an incomplete redeclaration without copying a definition or its fields.
+  // Link an incomplete redeclaration without copying a definition or its
+  // fields.
   bool redeclare(RecordDecl &previous);
   // Complete once, after semantic validation. No target layout is stored here.
   bool completeDefinition();

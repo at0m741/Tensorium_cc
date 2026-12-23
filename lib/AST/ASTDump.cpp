@@ -82,7 +82,9 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
       out << "[" << (decl->type ? decl->type->str() : "<untyped>") << "] ";
   }
 
-  auto child = [&](const Node *n) { dumpNode(n, out, depth + 1, typed, target); };
+  auto child = [&](const Node *n) {
+    dumpNode(n, out, depth + 1, typed, target);
+  };
 
   if (auto *tu = dynamic_cast<const TranslationUnit *>(node)) {
     out << "TranslationUnit\n";
@@ -128,6 +130,16 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
 
   } else if (auto *stmt = dynamic_cast<const ForStmt *>(node)) {
     out << "ForStmt\n";
+    for (const auto &pragma : stmt->pragmas) {
+      out << std::string((depth + 1) * 2, ' ') << "LoopPragma "
+          << loopPragmaName(pragma.kind) << '\n';
+
+      if (pragma.width) {
+        out << std::string((depth + 2) * 2, ' ') << "Width\n";
+
+        dumpNode(pragma.width, out, depth + 3, typed, target);
+      }
+    }
     auto clause = [&](const char *name, const Node *value) {
       out << std::string((depth + 1) * 2, ' ') << name
           << (value ? "\n" : " <empty>\n");
@@ -262,7 +274,8 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
       out << " size=" << layout->size << " align=" << layout->alignment;
     out << '\n';
     for (auto *field : tag->declaredFields())
-      dumpNode(field, out, depth + 1, typed, target, layout ? &*layout : nullptr);
+      dumpNode(field, out, depth + 1, typed, target,
+               layout ? &*layout : nullptr);
 
   } else if (auto *tag = dynamic_cast<const EnumDecl *>(node)) {
     out << "EnumDecl " << (tag->name.empty() ? "<anonymous>" : tag->name)

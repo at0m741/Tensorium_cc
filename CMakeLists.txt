@@ -66,6 +66,7 @@ cc1_add_module(cc1_parse
   lib/Parse/ParseInit.cpp
   lib/Parse/ParseStmt.cpp
   lib/Parse/ParseExpr.cpp
+  lib/Parse/ParsePragma.cpp
 )
 target_link_libraries(cc1_parse PUBLIC cc1_ast cc1_lex)
 
