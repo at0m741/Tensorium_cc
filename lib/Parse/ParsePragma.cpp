@@ -29,7 +29,7 @@ std::optional<LoopPragma> Parser::parseLoopPragma() {
   auto kind = lookupLoopPragma(_cur.text);
 
   if (!kind) {
-    error(_cur.loc, "unkown Tensorium loop directive '" + _cur.text + "'");
+    error(_cur.loc, "unknown Tensorium loop directive '" + _cur.text + "'");
     return std::nullopt;
   }
 
