@@ -78,6 +78,8 @@ void Sema::analyzeNode(Node *node) {
 
     --loopDepth;
   } else if (auto *stmt = dynamic_cast<ForStmt *>(node)) {
+    analyzeLoopPragmas(*stmt);
+
     symbols.push();
 
     for (auto *init : stmt->init) {
@@ -86,8 +88,9 @@ void Sema::analyzeNode(Node *node) {
         if (!var ||
             (var->sc != StorageClass::NONE && var->sc != StorageClass::AUTO &&
              var->sc != StorageClass::REGISTER)) {
-          fail(decl->loc, "for initializer declaration requires an automatic or "
-                          "register object");
+          fail(decl->loc,
+               "for initializer declaration requires an automatic or "
+               "register object");
           continue;
         }
       }

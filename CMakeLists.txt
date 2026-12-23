@@ -78,6 +78,7 @@ cc1_add_module(cc1_sema
   lib/Sema/SemaInit.cpp
   lib/Sema/SemaStmt.cpp
   lib/Sema/SemaSwitch.cpp
+  lib/Sema/SemaPragma.cpp
   lib/Sema/SemaExpr.cpp
   lib/Sema/SemaConversions.cpp
   lib/Sema/SemaDiagnostics.cpp

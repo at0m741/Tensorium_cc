@@ -45,6 +45,8 @@ private:
   void analyzeFunction(FuncDecl *fn, Scope parameters);
   void analyzeBlock(CompoundStmt *block, bool nested = true);
   void analyzeNode(Node *node);
+  void analyzeLoopPragmas(ForStmt &stmt);
+  void analyzeVectorizePragma(LoopPragma &pragma);
   void analyzeSwitch(SwitchStmt *stmt);
   void analyzeCase(CaseStmt *label);
   void analyzeDefault(DefaultStmt *label);

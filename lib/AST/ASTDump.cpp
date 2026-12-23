@@ -132,7 +132,12 @@ void dumpNode(const Node *node, std::ostream &out, unsigned depth, bool typed,
     out << "ForStmt\n";
     for (const auto &pragma : stmt->pragmas) {
       out << std::string((depth + 1) * 2, ' ') << "LoopPragma "
-          << loopPragmaName(pragma.kind) << '\n';
+          << loopPragmaName(pragma.kind);
+
+      if (typed && pragma.resolvedWidth)
+        out << " width=" << *pragma.resolvedWidth;
+
+      out << '\n';
 
       if (pragma.width) {
         out << std::string((depth + 2) * 2, ' ') << "Width\n";

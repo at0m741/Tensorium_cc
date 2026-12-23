@@ -5,6 +5,7 @@
 #include <optional>
 #include <string_view>
 
+#include <cstdint>
 struct Expr;
 
 enum class LoopPragmaKind {
@@ -40,4 +41,6 @@ struct LoopPragma {
   SourceLoc loc;
 
   Expr *width = nullptr;
+
+  std::optional<std::int64_t> resolvedWidth = std::nullopt;
 };
