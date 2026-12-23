@@ -246,16 +246,6 @@ if(CC1_ENABLE_MLIR)
   add_test(NAME mlir_codegen COMMAND cc1_mlir_tests)
   set_tests_properties(mlir_codegen PROPERTIES TIMEOUT 10)
 
-  add_executable(cc1_local_storage_tests CodeGen/LocalStorageAnalysisTests.cpp)
-  target_compile_definitions(cc1_local_storage_tests
-    PRIVATE CC1_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Tests"
-  )
-  target_link_libraries(cc1_local_storage_tests
-    PRIVATE cc1_codegen cc1_frontend cc1_project_options cc1_warnings
-  )
-  add_test(NAME local_storage_analysis COMMAND cc1_local_storage_tests)
-  set_tests_properties(local_storage_analysis PROPERTIES TIMEOUT 10)
-
   # Run the generated loop as native code when the LLVM tools are installed.
   # Use the tools exported by the selected MLIR package. PATH can still contain
   # an older installation when multiple LLVM versions coexist.
@@ -310,3 +300,20 @@ endif()
 add_subdirectory(Enums)
 add_subdirectory(Switch)
 add_subdirectory(Pragmas)
+
+function(add_codegen_analysis_test target source)
+  add_executable(${target} ${source})
+  target_compile_definitions(${target} PRIVATE
+    CC1_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}/Tests")
+  target_link_libraries(${target} PRIVATE
+    cc1_frontend cc1_project_options cc1_warnings)
+  # With MLIR, cc1_frontend already links the analyses through cc1_codegen.
+  if(NOT CC1_ENABLE_MLIR)
+    target_link_libraries(${target} PRIVATE cc1_codegen_analysis)
+  endif()
+endfunction()
+
+add_codegen_analysis_test(cc1_local_storage_tests CodeGen/LocalStorageAnalysisTests.cpp)
+add_test(NAME local_storage_analysis COMMAND cc1_local_storage_tests)
+set_tests_properties(local_storage_analysis PROPERTIES TIMEOUT 10)
+add_subdirectory(CodeGen/Loops)

@@ -85,6 +85,12 @@ cc1_add_module(cc1_sema
 )
 target_link_libraries(cc1_sema PUBLIC cc1_ast)
 
+cc1_add_module(cc1_codegen_analysis
+  lib/CodeGen/LocalStorageAnalysis.cpp
+  lib/CodeGen/LoopAnalysis.cpp
+)
+target_link_libraries(cc1_codegen_analysis PUBLIC cc1_ast)
+
 cc1_add_module(cc1_frontend
   lib/Frontend/CompilerInvocation.cpp
   lib/Frontend/CompilerInstance.cpp
@@ -143,7 +149,6 @@ if(CC1_ENABLE_MLIR)
   endif()
   add_subdirectory(tools/tensorium-opt)
   cc1_add_module(cc1_codegen
-    lib/CodeGen/LocalStorageAnalysis.cpp
     lib/CodeGen/MLIRGen.cpp
     lib/CodeGen/MLIRGenTypes.cpp
     lib/CodeGen/MLIRGenRecords.cpp
@@ -166,7 +171,7 @@ if(CC1_ENABLE_MLIR)
   )
 
   target_link_libraries(cc1_codegen PUBLIC
-    cc1_ast
+    cc1_codegen_analysis
     MLIRIR
     MLIRArithDialect
     MLIRFuncDialect

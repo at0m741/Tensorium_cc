@@ -17,16 +17,26 @@ void LocalStorageAnalysis::analyze(const FuncDecl &function) {
   visitNode(function.body);
 }
 
-bool LocalStorageAnalysis::needsStorage(const Decl *decl) const {
-  if (conservative || !decl || !decl->type)
-    return true;
+const LocalStorageAnalysis::Usage *
+LocalStorageAnalysis::trackedScalar(const Decl *decl) const {
+  if (conservative || !decl || !decl->type || !decl->type->isScalar() ||
+      decl->type->quals.isVolatile)
+    return nullptr;
   auto found = usage.find(decl);
-  if (found == usage.end())
-    return true;
-  if (!decl->type->isScalar() || decl->type->quals.isVolatile)
-    return true;
-  const Usage &info = found->second;
-  return info.written || info.addressTaken || info.referencedInInitializer;
+  if (found == usage.end() || found->second.addressTaken ||
+      found->second.referencedInInitializer)
+    return nullptr;
+  return &found->second;
+}
+
+bool LocalStorageAnalysis::needsStorage(const Decl *decl) const {
+  const auto *info = trackedScalar(decl);
+  return !info || info->writes != 0;
+}
+
+bool LocalStorageAnalysis::hasSingleUnaliasedWrite(const Decl *decl) const {
+  const auto *info = trackedScalar(decl);
+  return info && info->writes == 1;
 }
 
 void LocalStorageAnalysis::visitNode(const Node *node) {
@@ -181,7 +191,7 @@ void LocalStorageAnalysis::markWritten(const Expr *expr) {
   if (auto *reference = dynamic_cast<const IdentExpr *>(expr)) {
     auto found = usage.find(reference->decl);
     if (found != usage.end())
-      found->second.written = true;
+      ++found->second.writes;
   } else if (auto *unary = dynamic_cast<const UnaryExpr *>(expr)) {
     if (unary->op != UnaryOp::DEREF)
       conservative = true;

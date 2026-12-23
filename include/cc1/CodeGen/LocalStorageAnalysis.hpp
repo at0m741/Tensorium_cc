@@ -14,10 +14,12 @@ public:
   void analyze(const FuncDecl &function);
   // SSA requires an initializer that dominates every use.
   bool needsStorage(const Decl *decl) const;
+  // Counts syntactic writes after initialization, not dynamic executions.
+  bool hasSingleUnaliasedWrite(const Decl *decl) const;
 
 private:
   struct Usage {
-    bool written = false;
+    unsigned writes = 0;
     bool addressTaken = false;
     bool referencedInInitializer = false;
   };
@@ -28,6 +30,7 @@ private:
   const Decl *initializingDecl = nullptr;
   bool conservative = false;
 
+  const Usage *trackedScalar(const Decl *decl) const;
   void visitNode(const Node *node);
   void visitExpr(const Expr *expr);
 
