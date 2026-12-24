@@ -3,6 +3,7 @@
 import argparse
 import os
 import re
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
@@ -340,8 +341,14 @@ class Tests:
     def sibling_tools(self):
         # No tool overrides: exercise sibling cc1/optimizer and configured tools.
         result = self.driver("-v", self.source("standalone.c"), "-o", "sibling", configured=False)
+        # CTest can use a symlink to the build tree. Compare the executables
+        # in the verbose commands with siblings of the resolved driver.
+        tool_dir = Path(self.args.driver).resolve().parent
+        tools = {Path(shlex.split(line)[0]).resolve()
+                 for line in result.stderr.splitlines() if line.startswith('"')}
         for name in ("cc1", "tensorium-opt"):
-            assert str(Path(self.args.driver).parent / name) in result.stderr
+            expected = (tool_dir / name).resolve()
+            assert expected in tools, (expected, result.stderr)
         self.run([self.directory / "sibling"])
 
 
