@@ -15,6 +15,7 @@ add_mlir_dialect_library(tensorium_ir
 
   LINK_LIBS PUBLIC
     MLIRIR
+	MLIRSCFDialect
     MLIRSideEffectInterfaces
 )
 target_compile_features(tensorium_ir PUBLIC cxx_std_17)

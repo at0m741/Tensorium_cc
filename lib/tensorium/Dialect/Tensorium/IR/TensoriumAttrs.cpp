@@ -1,10 +1,13 @@
 #include "tensorium/Dialect/Tensorium/IR/TensoriumAttrs.h"
+#include "mlir/IR/Diagnostics.h"
+#include "mlir/Support/LLVM.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumDialect.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumTypes.h"
 
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/DialectImplementation.h"
 #include "llvm/ADT/TypeSwitch.h"
+#include <optional>
 
 #define GET_ATTRDEF_CLASSES
 #include "tensorium/Dialect/Tensorium/IR/TensoriumAttrs.cpp.inc"
@@ -36,4 +39,14 @@ tensorium::GlobalAddressAttr::getPointeeType(mlir::Type root) const {
     root = array.getElementType();
   }
   return root;
+}
+
+mlir::LogicalResult tensorium::VectorizeAttr::verify(
+    llvm::function_ref<mlir::InFlightDiagnostic()> emitError,
+    std::optional<int64_t> width) {
+
+  if (width && *width <= 0)
+    return emitError() << "vectorization width must be positive";
+
+  return mlir::success();
 }

@@ -10,8 +10,8 @@
 #include "tensorium/Dialect/Tensorium/IR/TensoriumDialect.h"
 #ifdef TENSORIUM_ENABLE_MOPT
 #include "mopt/Passes.h"
-#include "mlir/Dialect/SCF/IR/SCF.h"
 #endif
+#include "mlir/Dialect/SCF/IR/SCF.h"
 
 int main(int argc, char **argv) {
   tensorium::registerTensoriumToMemRefPass();
@@ -23,10 +23,8 @@ int main(int argc, char **argv) {
   mlir::DialectRegistry registry;
   registry.insert<tensorium::TensoriumDialect, mlir::arith::ArithDialect,
                   mlir::cf::ControlFlowDialect, mlir::func::FuncDialect,
-                  mlir::memref::MemRefDialect, mlir::LLVM::LLVMDialect>();
-#ifdef TENSORIUM_ENABLE_MOPT
-  registry.insert<mlir::scf::SCFDialect>();
-#endif
+                  mlir::memref::MemRefDialect, mlir::scf::SCFDialect,
+                  mlir::LLVM::LLVMDialect>();
   return mlir::asMainReturnCode(
       mlir::MlirOptMain(argc, argv, "Tensorium optimizer\n", registry));
 }

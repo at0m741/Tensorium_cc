@@ -33,4 +33,6 @@ def Tensorium_GlobalAddressAttr : AttrDef<Tensorium_Dialect, "GlobalAddress"> {
   }];
 }
 
+include "TensoriumLoopAttrs.td"
+
 #endif
