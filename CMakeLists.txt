@@ -156,10 +156,11 @@ if(CC1_ENABLE_MLIR)
     lib/CodeGen/MLIRGenLiterals.cpp
     lib/CodeGen/MLIRGenInit.cpp
     lib/CodeGen/MLIRGenExprControlFlow.cpp
-    lib/CodeGen/MLIRGenBinary.cpp
-    lib/CodeGen/MLIRGenControlFlow.cpp
-    lib/CodeGen/MLIRGenSwitch.cpp
-    lib/CodeGen/MLIRGenFunction.cpp
+	lib/CodeGen/MLIRGenBinary.cpp
+	lib/CodeGen/MLIRGenControlFlow.cpp
+	lib/CodeGen/MLIRGenLoops.cpp
+	lib/CodeGen/MLIRGenSwitch.cpp
+	lib/CodeGen/MLIRGenFunction.cpp
     lib/CodeGen/MLIRGenStmt.cpp
     lib/CodeGen/MLIRGenMemory.cpp
     lib/CodeGen/MLIRGenGlobals.cpp

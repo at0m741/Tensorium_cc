@@ -18,6 +18,7 @@
 #include <mlir/IR/Value.h>
 #include <vector>
 
+struct CanonicalLoop;
 class MLIRGen {
 public:
   MLIRGen(mlir::MLIRContext &context, DiagnosticEngine &diag,
@@ -104,4 +105,8 @@ private:
   mlir::LogicalResult emitWhile(const WhileStmt &stmt,
                                 mlir::func::FuncOp function);
   mlir::LogicalResult emitFor(const ForStmt &stmt, mlir::func::FuncOp function);
+  mlir::LogicalResult emitCFGFor(const ForStmt &stmt,
+                                 mlir::func::FuncOp function);
+  mlir::LogicalResult emitStructuredFor(const CanonicalLoop &loop,
+                                        mlir::func::FuncOp function);
 };

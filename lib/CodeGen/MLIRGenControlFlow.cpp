@@ -180,8 +180,8 @@ mlir::LogicalResult MLIRGen::emitWhile(const WhileStmt &stmt,
   return mlir::success();
 }
 
-mlir::LogicalResult MLIRGen::emitFor(const ForStmt &stmt,
-                                     mlir::func::FuncOp function) {
+mlir::LogicalResult MLIRGen::emitCFGFor(const ForStmt &stmt,
+                                        mlir::func::FuncOp function) {
   auto loc = builder.getUnknownLoc();
 
   if (mlir::failed(emitItems(stmt.init, function)))
