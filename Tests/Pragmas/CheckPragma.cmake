@@ -25,7 +25,7 @@ elseif(CHECK STREQUAL "width")
   set(expected [=[
 ForStmt
         LoopPragma analyze
-        LoopPragma vectorize width=8
+        LoopPragma vectorize width=32
           Width
             [int, rvalue] BinaryExpr *
               [int, rvalue] IdentExpr VECTOR_WIDTH

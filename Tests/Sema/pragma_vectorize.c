@@ -1,4 +1,4 @@
-enum { VECTOR_WIDTH = 4 };
+enum { VECTOR_WIDTH = 16 };
 
 int main(void) {
   int a[64];
