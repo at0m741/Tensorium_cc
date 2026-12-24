@@ -1,6 +1,7 @@
 #include "cc1/CodeGen/MLIRGen.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/ControlFlow/IR/ControlFlowOps.h"
+#include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/Verifier.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumDialect.h"
 #include "llvm/ADT/SmallVector.h"
@@ -8,9 +9,9 @@
 MLIRGen::MLIRGen(mlir::MLIRContext &context, DiagnosticEngine &diagnostics,
                  const TargetInfo &targetInfo)
     : builder(&context), diag(diagnostics), target(targetInfo) {
-  context
-      .loadDialect<mlir::arith::ArithDialect, mlir::func::FuncDialect,
-                   tensorium::TensoriumDialect, mlir::cf::ControlFlowDialect>();
+  context.loadDialect<mlir::arith::ArithDialect, mlir::func::FuncDialect,
+                      tensorium::TensoriumDialect, mlir::cf::ControlFlowDialect,
+                      mlir::scf::SCFDialect>();
 }
 
 mlir::OwningOpRef<mlir::ModuleOp>

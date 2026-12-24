@@ -177,6 +177,7 @@ if(CC1_ENABLE_MLIR)
     MLIRFuncDialect
     tensorium_ir
     MLIRControlFlowDialect
+    MLIRSCFDialect
   )
 
   target_link_libraries(cc1_frontend PRIVATE cc1_codegen MLIRPass MLIRTransforms)

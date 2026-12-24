@@ -7,6 +7,9 @@
 #include "mlir/Conversion/LLVMCommon/ConversionTarget.h"
 #include "mlir/Conversion/LLVMCommon/LoweringOptions.h"
 #include "mlir/Conversion/LLVMCommon/TypeConverter.h"
+#include "mlir/Conversion/SCFToControlFlow/SCFToControlFlow.h"
+#include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/ControlFlow/IR/ControlFlow.h"
 #include "mlir/Dialect/LLVMIR/LLVMDialect.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/Pass/Pass.h"
@@ -129,7 +132,8 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
           value = *initial;
       }
       Type rootType;
-      if (address && (!address.getIndices().empty() || address.getByteOffset())) {
+      if (address &&
+          (!address.getIndices().empty() || address.getByteOffset())) {
         auto *symbol =
             SymbolTable::lookupNearestSymbolFrom(op, address.getGlobal());
         if (auto object = dyn_cast_or_null<tensorium::GlobalOp>(symbol))
@@ -324,7 +328,8 @@ struct TensoriumToLLVMPass
     return "Lower Tensorium object memory and arith/cf/func to native LLVM IR";
   }
   void getDependentDialects(DialectRegistry &registry) const override {
-    registry.insert<LLVM::LLVMDialect>();
+    registry.insert<arith::ArithDialect, cf::ControlFlowDialect,
+                    LLVM::LLVMDialect>();
   }
   void runOnOperation() override {
     auto layout = getOperation()->getAttrOfType<StringAttr>("llvm.data_layout");
@@ -369,6 +374,8 @@ struct TensoriumToLLVMPass
     arith::populateArithToLLVMConversionPatterns(converter, patterns);
     cf::populateControlFlowToLLVMConversionPatterns(converter, patterns);
     populateFuncToLLVMConversionPatterns(converter, patterns);
+    populateSCFToControlFlowConversionPatterns(patterns);
+
     LLVMConversionTarget target(getContext());
     target.addLegalOp<ModuleOp>();
     target.addIllegalDialect<tensorium::TensoriumDialect>();

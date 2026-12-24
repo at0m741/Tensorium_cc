@@ -21,6 +21,7 @@ endfunction()
 
 tensorium_add_llvm_fixture(layout32 0)
 tensorium_add_llvm_fixture(layout64 0)
+tensorium_add_llvm_fixture(scf_for 0)
 tensorium_add_llvm_fixture(record32 0)
 tensorium_add_llvm_fixture(record64 0)
 tensorium_add_llvm_fixture(record_invalid_index 1 "field index is out of bounds")
