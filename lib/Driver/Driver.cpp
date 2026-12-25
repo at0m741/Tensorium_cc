@@ -168,6 +168,8 @@ int compile(const Input &input, size_t index, const std::string &output,
   frontend.push_back(options.warningOptions.implicitIntConversion
                          ? "-Wimplicit-int-conversion"
                          : "-Wno-implicit-int-conversion");
+  frontend.push_back(options.warningOptions.warningsAsErrors ? "-Werror"
+                                                             : "-Wno-error");
   for (const auto &directory : options.includeDirs)
     frontend.push_back("-I" + directory);
   for (const auto &directory : options.systemIncludeDirs)

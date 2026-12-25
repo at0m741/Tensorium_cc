@@ -173,6 +173,8 @@ void printHelp(std::ostream &output, const std::string &programName) {
          "  -O0|-O1|-O2|-O3|-Os|-Oz  Select MLIR and native optimization\n"
          "  -v                  Print commands as they execute\n"
          "  -W[no-]implicit-int-conversion  Control integer narrowing warnings "
+         "  -Werror             Treat warnings as errors\n"
+         "  -Wno-error          Disable warning promotion\n"
          "(on)\n"
          "  --cc1=PATH --tensorium-opt=PATH --mlir-translate=PATH "
          "--clang=PATH\n"

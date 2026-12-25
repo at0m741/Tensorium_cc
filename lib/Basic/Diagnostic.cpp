@@ -78,11 +78,16 @@ void DiagnosticEngine::addSource(const std::string &filename,
 
 void DiagnosticEngine::report(DiagnosticLevel level, SourceLoc loc,
                               const std::string &message, size_t length) {
+  if (level == DiagnosticLevel::Warning && _warnings.warningsAsErrors)
+    level = DiagnosticLevel::Error;
+
   _diagnostics.push_back({level, loc.filename ? loc.filename : _filename,
                           loc.line, loc.col, message,
                           std::max(size_t(1), length)});
+
   if (level == DiagnosticLevel::Error || level == DiagnosticLevel::Fatal)
     ++_errorCount;
+
   render(_diagnostics.back());
 }
 
