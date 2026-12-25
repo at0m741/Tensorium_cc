@@ -24,6 +24,8 @@ struct DriverOptions {
   std::string cc1, optimizer, translator, clang;
   std::string diagnosticColor;
   WarningOptions warningOptions;
+  std::vector<std::string> macroOptions;
+  std::string standard;
   bool help = false;
   bool version = false;
   bool verbose = false;

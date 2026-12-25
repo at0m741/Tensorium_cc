@@ -1,5 +1,6 @@
 #include "cc1/Driver/DriverOptions.hpp"
 #include "cc1/Basic/OptimizationOptions.hpp"
+#include "cc1/Basic/PreprocessorOptions.hpp"
 #include <ostream>
 
 namespace cc1::driver {
@@ -8,9 +9,9 @@ bool isFrontendInvocation(int argc, char **argv) {
     std::string arg = argv[i];
     if (arg == "--")
       break;
-    if (arg == "-o" || arg == "-I" || arg == "-L" || arg == "-l" ||
-        arg == "-isystem" || arg == "-isysroot") {
-      ++i; // An option value can happen to look like a frontend flag.
+    if (arg == "-o" || arg == "-I" || arg == "-D" || arg == "-U" ||
+        arg == "-L" || arg == "-l" || arg == "-isystem" || arg == "-isysroot") {
+      ++i;
       continue;
     }
     if (arg == "-fsyntax-only" || arg == "-E" || arg == "--emit-mlir" ||
@@ -54,7 +55,20 @@ bool parseOptions(int argc, char **argv, DriverOptions &options,
                               arg == "-fno-color-diagnostics")) {
       options.diagnosticColor = arg;
     } else if (parseFlags && parseWarningOption(arg, options.warningOptions)) {
-      // Forward the final warning configuration to each frontend invocation.
+    } else if (parseFlags && isMacroOption(arg)) {
+      std::string option;
+      std::string error;
+
+      if (!parseMacroOption(argc, argv, i, option, error))
+        return fail(error);
+
+      options.macroOptions.push_back(option);
+
+    } else if (parseFlags && arg.rfind("-std=", 0) == 0) {
+      if (arg != "-std=c99")
+        return fail("unsupported language standard '" + arg.substr(5) + "'");
+
+      options.standard = arg;
     } else if (parseFlags && arg == "-nostdinc") {
       options.noStdInc = true;
     } else if (parseFlags && arg == "-isysroot") {
@@ -153,9 +167,13 @@ void printHelp(std::ostream &output, const std::string &programName) {
          "  -isysroot DIR       Select the SDK root for headers and linking\n"
          "  -nostdinc           Disable default header directories\n"
          "  -L DIR, -l NAME     Add a native library search path or library\n"
+         "  -std=c99            Select the C99 language standard\n"
+         "  -DNAME[=VALUE]      Define a preprocessor macro\n"
+         "  -UNAME              Undefine a preprocessor macro\n"
          "  -O0|-O1|-O2|-O3|-Os|-Oz  Select MLIR and native optimization\n"
          "  -v                  Print commands as they execute\n"
-         "  -W[no-]implicit-int-conversion  Control integer narrowing warnings (on)\n"
+         "  -W[no-]implicit-int-conversion  Control integer narrowing warnings "
+         "(on)\n"
          "  --cc1=PATH --tensorium-opt=PATH --mlir-translate=PATH "
          "--clang=PATH\n"
          "                      Override a pipeline tool\n"

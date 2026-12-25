@@ -29,6 +29,7 @@ struct CompilerInvocation {
   std::string sysroot;
   bool noStdInc = false;
   std::optional<TargetInfo> target;
+  std::string macroDirectives;
 };
 
 bool parseCompilerInvocation(int argc, char **argv,

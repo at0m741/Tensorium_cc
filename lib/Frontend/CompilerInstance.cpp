@@ -1,5 +1,5 @@
-#include "SystemHeaders.hpp"
 #include "cc1/Frontend/CompilerInstance.hpp"
+#include "SystemHeaders.hpp"
 #include "cc1/AST/ASTDump.hpp"
 #include "cc1/Lex/Lexer.hpp"
 #include "cc1/Lex/Preprocessor.hpp"
@@ -7,9 +7,9 @@
 #include "cc1/Sema/Sema.hpp"
 #ifdef CC1_ENABLE_MLIR
 #include "cc1/CodeGen/MLIRGen.hpp"
-#include "llvm/Support/raw_ostream.h"
 #include "mlir/Pass/PassManager.h"
 #include "mlir/Transforms/Passes.h"
+#include "llvm/Support/raw_ostream.h"
 #endif
 #include <fstream>
 #include <ostream>
@@ -88,6 +88,7 @@ bool CompilerInstance::execute() {
 #endif
   }
   auto headers = getSystemHeaders(invocation, target);
+  headers.predefines += invocation.macroDirectives;
   const auto &mainFile = sources.add(filename, src);
   Preprocessor preprocessor(sources, mainFile, diagnostics, opts,
                             invocation.includeDirs, headers.directories,

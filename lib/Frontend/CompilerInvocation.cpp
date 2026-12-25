@@ -1,5 +1,6 @@
 #include "cc1/Frontend/CompilerInvocation.hpp"
 #include "cc1/Basic/OptimizationOptions.hpp"
+#include "cc1/Basic/PreprocessorOptions.hpp"
 #include "cc1/Frontend/CompilerInstance.hpp"
 #include <ostream>
 #include <utility>
@@ -26,6 +27,31 @@ bool parseCompilerInvocation(int argc, char **argv,
       color = DiagnosticColor::Always;
     } else if (options && arg == "-fno-color-diagnostics") {
       color = DiagnosticColor::Never;
+    } else if (options && arg.rfind("-std=", 0) == 0) {
+      if (arg != "-std=c99") {
+        DiagnosticEngine diagnostics("cc1", "", diagnosticOutput, color);
+
+        diagnostics.error({}, "unsupported language standard '" +
+                                  arg.substr(5) + "'");
+
+        return false;
+      }
+
+      invocation.langOptions = LangOptions::forc99();
+
+    } else if (options && isMacroOption(arg)) {
+      std::string option;
+      std::string error;
+
+      if (!parseMacroOption(argc, argv, i, option, error)) {
+        DiagnosticEngine diagnostics("cc1", "", diagnosticOutput, color);
+
+        diagnostics.error({}, error);
+        return false;
+      }
+
+      invocation.macroDirectives += macroDirective(option);
+
     } else if (options && isOptimizationOption(arg)) {
       invocation.optimization = arg;
     } else if (options && parseWarningOption(arg, warningOptions)) {
