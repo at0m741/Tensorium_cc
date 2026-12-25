@@ -19,7 +19,7 @@ inline bool isMacroIdentifier(std::string_view name) {
     return false;
 
   for (char c : name) {
-    if (!isLetter(c) && !(c > '0' && c <= '9'))
+    if (!isLetter(c) && !(c >= '0' && c <= '9'))
       return false;
   }
 
