@@ -54,6 +54,19 @@ void Sema::analyzeFunction(FuncDecl *fn, Scope parameters) {
       fail(p->loc, "parameter '" + p->name + "' has incomplete type");
   }
   analyzeBlock(fn->body, false);
+
+  if (diag.warningOptions().unusedParameter) {
+    for (const auto *param : fn->params) {
+      if (param->name.empty() || param->usedInSource || param->loc.systemHeader)
+        continue;
+
+      diag.warning(param->loc,
+                   "unused parameter '" + param->name +
+                       "' [-Wunused-parameter]",
+                   param->name.size());
+    }
+  }
+
   symbols.pop();
   currentFunction = nullptr;
 }

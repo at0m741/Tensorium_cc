@@ -11,6 +11,13 @@ function(run_case expected_status)
   set(DIAGNOSTIC "${DIAGNOSTIC}" PARENT_SCOPE)
 endfunction()
 
+set(PARAMETERS "${CMAKE_CURRENT_LIST_DIR}/Sema/fixtures/unused_parameter.c")
+run_case(0 -fsyntax-only -Wunused-parameter "${PARAMETERS}")
+string(REGEX MATCHALL "warning: unused parameter '[^']+'" WARNINGS "${DIAGNOSTIC}")
+if(NOT WARNINGS STREQUAL "warning: unused parameter 'unused';warning: unused parameter 'argv'")
+  message(FATAL_ERROR "Unexpected unused parameter diagnostics:\n${DIAGNOSTIC}")
+endif()
+
 file(WRITE "${SCRATCH_DIR}/valid.c" "#define ADD(x, y) ((x) + (y))\ndouble f(short x, float y) { return ADD(x, y); }\n")
 run_case(0 "${SCRATCH_DIR}/valid.c")
 if(NOT "${OUTPUT}" STREQUAL "" OR NOT "${DIAGNOSTIC}" STREQUAL "")

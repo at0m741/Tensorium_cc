@@ -173,7 +173,9 @@ int compile(const Input &input, size_t index, const std::string &output,
   frontend.push_back(options.warningOptions.unusedVariable
                          ? "-Wunused-variable"
                          : "-Wno-unused-variable");
-
+  frontend.push_back(options.warningOptions.unusedParameter
+                         ? "-Wunused-parameter"
+                         : "-Wno-unused-parameter");
   for (const auto &directory : options.includeDirs)
     frontend.push_back("-I" + directory);
   for (const auto &directory : options.systemIncludeDirs)

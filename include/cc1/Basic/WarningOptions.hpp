@@ -5,6 +5,7 @@ struct WarningOptions {
   bool implicitIntConversion = true;
   bool warningsAsErrors = false;
   bool unusedVariable = false;
+  bool unusedParameter = false;
 };
 
 // Shared by the frontend and native driver; unknown options remain errors.
@@ -22,6 +23,10 @@ inline bool parseWarningOption(std::string_view option,
     options.unusedVariable = true;
   else if (option == "-Wno-unused-variable")
     options.unusedVariable = false;
+  else if (option == "-Wunused-parameter")
+    options.unusedParameter = true;
+  else if (option == "-Wno-unused-parameter")
+    options.unusedParameter = false;
   else
     return false;
   return true;
