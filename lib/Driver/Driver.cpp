@@ -170,6 +170,10 @@ int compile(const Input &input, size_t index, const std::string &output,
                          : "-Wno-implicit-int-conversion");
   frontend.push_back(options.warningOptions.warningsAsErrors ? "-Werror"
                                                              : "-Wno-error");
+  frontend.push_back(options.warningOptions.unusedVariable
+                         ? "-Wunused-variable"
+                         : "-Wno-unused-variable");
+
   for (const auto &directory : options.includeDirs)
     frontend.push_back("-I" + directory);
   for (const auto &directory : options.systemIncludeDirs)

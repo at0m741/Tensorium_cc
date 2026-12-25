@@ -1,10 +1,44 @@
 #include "cc1/Sema/Sema.hpp"
 
+namespace {
+
+void diagnoseUnusedVariables(DiagnosticEngine &diag,
+                             const std::vector<Node *> &items) {
+
+  if (!diag.warningOptions().unusedVariable)
+    return;
+
+  for (auto *item : items) {
+    auto *var = dynamic_cast<VarDecl *>(item);
+
+    if (!var || !var->type)
+      continue;
+
+    if (var->isGlobal || var->sc == StorageClass::EXTERN ||
+        var->type->quals.isVolatile || var->loc.systemHeader ||
+        var->name.empty())
+      continue;
+
+    if (var->usedInSource)
+      continue;
+
+    diag.warning(var->loc,
+                 "unused variable '" + var->name + "' [-Wunused-variable]",
+                 var->name.size());
+  }
+}
+
+} // namespace
+
 void Sema::analyzeBlock(CompoundStmt *block, bool nested) {
   if (nested)
     symbols.push();
+
   for (auto *item : block->items)
     analyzeNode(item);
+
+  diagnoseUnusedVariables(diag, block->items);
+
   if (nested)
     symbols.pop();
 }
@@ -107,9 +141,13 @@ void Sema::analyzeNode(Node *node) {
       value(stmt->incr);
 
     ++loopDepth;
+
     if (stmt->body)
       analyzeNode(stmt->body);
+
     --loopDepth;
+
+    diagnoseUnusedVariables(diag, stmt->init);
 
     symbols.pop();
 

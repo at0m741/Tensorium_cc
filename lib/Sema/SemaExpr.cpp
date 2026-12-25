@@ -265,13 +265,15 @@ Type *Sema::analyzeExpr(Expr *&expr) {
     }
     if (!id->decl)
       return fail(id->loc, "use of undeclared identifier '" + id->name + "'");
-    if (!unevaluatedDepth) {
-      Decl *decl = id->decl->canonicalDecl ? id->decl->canonicalDecl : id->decl;
+    Decl *decl = id->decl->canonicalDecl ? id->decl->canonicalDecl : id->decl;
+
+    decl->usedInSource = true;
+
+    if (!unevaluatedDepth)
       decl->referenced = true;
-    }
     result = id->decl->type;
-    expr->isLval = !result->isFunction() &&
-                   !dynamic_cast<EnumConstantDecl *>(id->decl);
+    expr->isLval =
+        !result->isFunction() && !dynamic_cast<EnumConstantDecl *>(id->decl);
   } else if (auto *u = dynamic_cast<UnaryExpr *>(expr))
     result = analyzeUnary(u);
   else if (auto *b = dynamic_cast<BinaryExpr *>(expr))

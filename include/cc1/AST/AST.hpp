@@ -247,7 +247,7 @@ struct Decl : Node {
   Type *type = nullptr;
   Decl *canonicalDecl = nullptr;
   bool referenced = false;
-  // A body written in this declaration, e.g. typedef struct { ... } T.
+  bool usedInSource = false;
   Decl *inlineTag = nullptr;
 };
 
