@@ -13,7 +13,23 @@ function(run_case expected_status)
   set(OUTPUT "${OUTPUT}" PARENT_SCOPE)
   set(DIAGNOSTIC "${DIAGNOSTIC}" PARENT_SCOPE)
 endfunction()
+run_case(0 -E -std=c99
+         -DDEBUG
+         -DSIZE=64
+         -DLEGACY
+         -ULEGACY
+         -DLEVEL0=1
+         "${TEST_DIR}/command_line_macros.c")
 
+if(NOT "${OUTPUT}" MATCHES "return 64 - 64")
+  message(FATAL_ERROR "Incorrect command-line macros:\n${OUTPUT}")
+endif()
+
+run_case(1 -E -D0INVALID
+         "${TEST_DIR}/command_line_macros.c")
+
+run_case(1 -E -std=c11
+         "${TEST_DIR}/command_line_macros.c")
 set(HEADERS "${TEST_DIR}/../Frontend/SystemHeaders")
 run_case(0 -E -nostdinc -isystem "${HEADERS}/system" -I "${HEADERS}/user"
          "${HEADERS}/search.c")
