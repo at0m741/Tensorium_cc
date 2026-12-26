@@ -1,6 +1,9 @@
 #include "cc1/Lex/Lexer.hpp"
 #include "cc1/Lex/Token.hpp"
+#include <cerrno>
 #include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -149,9 +152,16 @@ Token Lexer::lexNumber() {
   try {
     size_t consumed = 0;
     const std::string numericPart = s.substr(0, numericLength);
-    if (isFloat)
-      tok.float_val = std::stod(numericPart, &consumed);
-    else
+    if (isFloat) {
+      // std::stod throws on ERANGE even for nonzero subnormal doubles.
+      char *end = nullptr;
+      errno = 0;
+      tok.float_val = std::strtod(numericPart.c_str(), &end);
+      consumed = end - numericPart.c_str();
+      if (!std::isfinite(tok.float_val) ||
+          (errno == ERANGE && tok.float_val == 0.0))
+        return Error("numeric literal is out of range", tmp, s.size());
+    } else
       tok.int_val = std::stoull(numericPart, &consumed, 0);
     if (consumed != numericLength)
       return Error("invalid numeric literal", tmp, s.size());

@@ -53,6 +53,15 @@ class Tests:
         assert result.stderr.count('"--emit-mlir"') == 2, result.stderr
         self.run([self.directory / "program"])
 
+    def floating_scalars(self):
+        fixtures = self.fixtures.parent.parent / "CodeGen" / "Floating"
+        for level in ("-O0", "-O2"):
+            self.run([self.args.clang, level, "-c", fixtures / "abi" / "scalars.c",
+                      "-o", "runner.o"])
+            self.driver(level, fixtures / "valid" / "scalars.c", "runner.o",
+                        "-o", "scalars")
+            self.run([self.directory / "scalars"])
+
     def operators(self):
         fixtures = self.fixtures.parent.parent / "CodeGen" / "Operators" / "valid"
         for source in sorted(fixtures.glob("*.c")):

@@ -82,8 +82,10 @@ codes with Clang for valid, empty and malformed inputs.
 
 - [ ] Lower function pointers, indirect calls and callback tables. Exercise
   a comparator passed to `qsort` and a callback invoked by a separate C file.
-- [ ] Implement `float` and `double` literals, arithmetic, conversions,
-  comparisons and calls, including promotion to `double` for variadic calls.
+- [x] Lower decimal `float` and `double` literals and direct nonvariadic calls
+  with matching types. Check exact bits and both call directions with Clang.
+- [ ] Implement floating arithmetic, conversions, comparisons, hexadecimal
+  literals and promotion to `double` for variadic calls.
 - [ ] Implement target ABI rules for narrow integer parameters/results and
   records passed or returned by value. Test both caller/callee directions
   against Clang, including small and large records.

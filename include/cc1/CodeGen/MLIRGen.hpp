@@ -79,6 +79,7 @@ private:
   mlir::Value emitPointerConversion(const Expr &operand, const Type &to,
                                     SourceLoc loc, bool explicitCast);
   mlir::Value emitExpr(const Expr &expr);
+  mlir::Value emitFloatingLiteral(const FloatLitExpr &literal);
   mlir::Value emitBinary(const BinaryExpr &binary);
   mlir::Value emitIntegerBinary(BinaryOp op, mlir::Value lhs, mlir::Value rhs,
                                 const Type &type, SourceLoc loc);

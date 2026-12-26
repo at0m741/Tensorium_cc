@@ -56,7 +56,7 @@ if(MLIR_ENABLED)
   endif()
 
   run_case(1 --emit-mlir "${CMAKE_CURRENT_LIST_DIR}/Driver/fixtures/unsupported.c")
-  if(NOT "${OUTPUT}" STREQUAL "" OR NOT "${DIAGNOSTIC}" MATCHES "MLIR generation does not support this expression yet")
+  if(NOT "${OUTPUT}" STREQUAL "" OR NOT "${DIAGNOSTIC}" MATCHES "MLIR generation does not support type 'long double'")
     message(FATAL_ERROR "Incorrect unsupported-expression diagnostic:\n${OUTPUT}\n${DIAGNOSTIC}")
   endif()
 

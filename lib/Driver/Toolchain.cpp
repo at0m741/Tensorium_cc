@@ -1,6 +1,7 @@
 #include "cc1/Driver/Toolchain.hpp"
 #include "cc1/Driver/DriverConfig.hpp"
 #include "llvm/ADT/SmallString.h"
+#include "llvm/Config/llvm-config.h"
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/Path.h"
 #include "llvm/Support/Program.h"
@@ -57,6 +58,12 @@ std::optional<Toolchain> discoverToolchain(const DriverOptions &options,
     if (tools.cc1.empty() || tools.optimizer.empty() ||
         tools.translator.empty())
       return {};
+#if LLVM_VERSION_MAJOR >= 24
+    // Never pick an unrelated llvm-as from PATH in a mixed installation.
+    auto assembler = configured("llvm-as");
+    if (!assembler.empty() && llvm::sys::fs::can_execute(assembler))
+      tools.assembler = assembler;
+#endif
   }
   tools.clang = resolve(options.clang, "clang", TENSORIUM_DRIVER_CLANG);
   if (tools.clang.empty())

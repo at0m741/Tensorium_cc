@@ -7,7 +7,7 @@
 
 namespace cc1::driver {
 struct Toolchain {
-  std::string cc1, optimizer, translator, clang;
+  std::string cc1, optimizer, translator, assembler, clang;
 };
 std::optional<Toolchain> discoverToolchain(const DriverOptions &options,
                                            const std::string &executable,

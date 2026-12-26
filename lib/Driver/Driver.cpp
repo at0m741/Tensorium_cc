@@ -186,6 +186,15 @@ int compile(const Input &input, size_t index, const std::string &output,
           execute(tools.translator, {"--mlir-to-llvmir", lowered, "-o", ir},
                   options.verbose))
     return status;
+  // LLVM 24 prints some f32 constants using syntax older Clang parsers
+  // reject. Assemble with the producer's LLVM tools to preserve their bits.
+  if (!tools.assembler.empty()) {
+    auto bitcode = workspace.file(index, ".bc");
+    if (int status = execute(tools.assembler, {ir, "-o", bitcode},
+                             options.verbose))
+      return status;
+    ir = bitcode;
+  }
   auto backend = targetArguments(options);
   backend.insert(backend.end(), {options.optimization, assembly ? "-S" : "-c",
                                  "-x", "ir", ir, "-o", output});

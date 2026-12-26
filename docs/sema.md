@@ -278,7 +278,9 @@ Additional control-flow syntax (`do`, `goto`), variable-length arrays
 and full C99 constant-expression checking remain unsupported. Sema rejects
 unsupported statements and member access on incomplete records.
 The lexer stores integer magnitudes in `unsigned long long`.
-Floating values, including long-double literals, still use double precision.
+The AST keeps the floating literal spelling alongside a double value used for
+dumps. CodeGen rounds the spelling directly to the target `float` or `double`
+precision. It rejects `long double`.
 Full declaration-specifier validation, old-style function definitions, nested
 prototype tag scopes and complete C99 conformance remain future work. There is
 no analysis of missing returns on execution paths or unreachable code yet.

@@ -1,6 +1,7 @@
 #include "cc1/Basic/Diagnostic.hpp"
 #include "cc1/Lex/Lexer.hpp"
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -64,19 +65,24 @@ void testNumbers() {
                 "      | ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
   checkLexError("1e9999", "numeric literal is out of range", 1, 1,
                 "    1 | 1e9999\n      | ^~~~~~\n");
+  checkLexError("1e-9999", "numeric literal is out of range", 1, 1,
+                "    1 | 1e-9999\n      | ^~~~~~~\n");
 
   std::ostringstream output;
-  const std::string source = "/* ok */ .5 1. 1.5 . ...";
+  const std::string source = "/* ok */ .5 1. 1.5 . ... 5e-324";
   DiagnosticEngine diagnostics("test.c", source, output);
   Lexer lexer(source, "test.c", diagnostics);
   const auto tokens = lexer.tokenizeAll();
-  check(tokens.size() == 6 && tokens[0].kind == TokenKind::FLOAT_LIT &&
+  check(tokens.size() == 7 && tokens[0].kind == TokenKind::FLOAT_LIT &&
             tokens[0].float_val == 0.5 &&
             tokens[1].kind == TokenKind::FLOAT_LIT &&
             tokens[1].float_val == 1.0 &&
             tokens[2].kind == TokenKind::FLOAT_LIT &&
             tokens[2].float_val == 1.5 && tokens[3].kind == TokenKind::DOT &&
-            tokens[4].kind == TokenKind::ELLIPSIS && tokens[5].isEof(),
+            tokens[4].kind == TokenKind::ELLIPSIS &&
+            tokens[5].kind == TokenKind::FLOAT_LIT &&
+            tokens[5].float_val == std::numeric_limits<double>::denorm_min() &&
+            tokens[6].isEof(),
         "valid floats or punctuation changed");
   check(!diagnostics.hasErrors() && output.str().empty(),
         "valid input produced diagnostics");

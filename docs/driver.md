@@ -132,7 +132,7 @@ prototypes and external objects need MLIR declarations.
 CC1 selects the SDK's ANSI declarations with `_ANSI_SOURCE` and keeps
 `__STDC_HOSTED__` at zero. Some C99 APIs, including `snprintf` on the tested SDK,
 are hidden. POSIX and Darwin extensions, arbitrary SDK headers, glibc discovery,
-floating-point calls and callback APIs such as `qsort` remain outside this
+variadic floating-point calls and callback APIs such as `qsort` remain outside this
 tested subset. `-isysroot` changes the search root while keeping the host ABI.
 
 ## Pipeline and tool discovery
@@ -141,6 +141,7 @@ tested subset. `-isysroot` changes the search root while keeping the host ABI.
 source.c -> cc1 (driver) -> cc1 -cc1 --emit-mlir
          -> tensorium-opt --convert-tensorium-to-llvm
          -> mlir-translate --mlir-to-llvmir
+         -> llvm-as (when available in the configured LLVM 24+ tool directory)
          -> clang -c (LLVM IR input)
          -> object.o
 objects and libraries -> clang (platform linking) -> executable
@@ -150,6 +151,11 @@ For `-S`, the last compilation step uses `clang -S`. All C sources pass through
 CC1 and Tensorium. Clang consumes the generated LLVM IR and performs native
 code generation, assembly and platform linking. It does not compile the C input
 as a fallback when the frontend cannot handle it.
+
+Some LLVM 24 textual `float` constants cannot be parsed by older Clang
+versions. The driver uses the configured LLVM installation's `llvm-as` to
+pass bitcode to Clang when available on LLVM 24 and later. Otherwise Clang
+reads textual IR directly and must accept the translator's syntax.
 
 Tool selection is deterministic:
 

@@ -22,6 +22,22 @@ memory access but does not require storage for an unchanged pointer variable.
 Modified or address-observable objects and fixed-size arrays retain Tensorium
 memory operations.
 
+### Floating-point scalars
+
+The frontend lowers decimal literals with an `f` or `F` suffix to `f32` and
+unsuffixed decimal floating literals to `f64`. It parses the source spelling
+with `llvm::APFloat` at the destination precision, rounding ties to even.
+Nonzero subnormals are supported. Overflow and nonzero literals that round
+to zero produce a range error. A leading minus is a separate unary operator
+and floating negation is still pending.
+
+Direct nonvariadic functions accept and return matching floating types.
+The [scalar tests](../Tests/CodeGen/Floating/) inspect MLIR constants for
+i386, x86-64 and AArch64. The native driver tests link a Clang caller and
+callee with Tensorium code at `-O0` and `-O2`.
+
+### Storage and control flow
+
 All fixed-size allocations created by CC1 are inserted in the function entry
 block. Local initializers and their stores remain at the declaration's CFG
 position, including in nested loops and after `continue`/`break` conditions.

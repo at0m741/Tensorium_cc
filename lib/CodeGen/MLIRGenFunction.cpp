@@ -179,7 +179,17 @@ mlir::LogicalResult MLIRGen::declareFunction(const FuncDecl &function) {
   // Small integer returns require additional native ABI extension attributes.
   const bool integerReturn =
       (kind >= Type::INT && kind <= Type::ULONGLONG) || kind == Type::ENUM;
-  if (!integerReturn && !function.type->retType->isVoid() &&
+  if (function.type->retType->isFloating() && function.name == "main") {
+    diag.error(function.loc, "main cannot have a floating-point return type");
+    return mlir::failure();
+  }
+  if (function.type->retType->isFloating() && function.type->variadic) {
+    diag.error(function.loc, "variadic functions with floating-point results "
+                             "are not supported yet");
+    return mlir::failure();
+  }
+  if (!integerReturn && !function.type->retType->isFloating() &&
+      !function.type->retType->isVoid() &&
       !function.type->retType->isPointer()) {
     diag.error(function.loc, "MLIR generation is not implemented "
                              "for this declaration yet");
