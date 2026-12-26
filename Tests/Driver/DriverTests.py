@@ -143,6 +143,22 @@ class Tests:
         self.driver("-Wunknown-tensorium-warning", source, status=1,
                     contains="unsupported option")
 
+    def warning_groups(self):
+        source = self.fixtures.parent.parent / "Sema" / "fixtures" / "warning_groups.c"
+        result = self.driver("-Wall", "-Wextra", source, "-o", "groups")
+        assert result.stderr.count("[-Wunused-variable]") == 1, result.stderr
+        assert result.stderr.count("[-Wunused-parameter]") == 1, result.stderr
+        self.run([self.directory / "groups"])
+
+        result = self.driver("-Werror", "-Wno-unused-parameter", "-Wextra",
+                             "-Wall", "-c", source, "-o", "failed.o", status=1,
+                             contains="error: unused variable 'spare'")
+        assert "[-Wunused-parameter]" not in result.stderr, result.stderr
+        assert not (self.directory / "failed.o").exists()
+        result = self.driver("-Wextra", "-Wno-extra", "-Wall", "-Wno-unused-variable",
+                             "-Werror", "-c", source, "-o", "silent.o")
+        assert "[-Wunused-" not in result.stderr, result.stderr
+
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")
         assert (self.directory / "helper.o").stat().st_size > 0

@@ -34,9 +34,31 @@ Object-only and archive-only link invocations require only the native backend.
 Library flags retain their order relative to input objects and sources.
 
 Supported options include `-c`, `-S`, `-o`, `-I`, `-isystem`, `-isysroot`,
-`-nostdinc`, `-L`, `-l`, `-v`, `--help`,
+`-nostdinc`, `-D`, `-U`, `-std=c99`, `-L`, `-l`, `-v`, `--help`,
 `--version`, `--`, and `-O0`, `-O1`, `-O2`, `-O3`, `-Os`, `-Oz`.
 Unrecognized options and unsupported input formats are diagnosed.
+
+## Warning options
+
+The frontend and both native drivers share these warning settings. The groups
+currently cover the following checks.
+
+| Group | Individual option | Default | Check |
+|---|---|---|---|
+| `-Wall` | `-Wunused-variable` | Off | Unused locals, including declarations in a `for` initializer |
+| `-Wextra` | `-Wunused-parameter` | Off | Unused named parameters in function definitions |
+| Independent | `-Wimplicit-int-conversion` | On | [Integer narrowing](sema.md#integer-conversion-warnings) |
+
+Use both groups to enable both unused checks. Disable a group with
+`-Wno-all` or `-Wno-extra`. An individual switch takes precedence over a group
+in either order. Among equally specific switches, the last one wins.
+`-Werror` promotes enabled warnings, including user `#warning` directives, to
+errors. `-Wno-error` restores warning severity. Neither switch enables a check.
+
+```sh
+build-mlir/cc1 -Wall -Wextra -Werror -fsyntax-only source.c
+build-mlir/cc1 -Wall -Wextra -Wno-unused-parameter -c source.c
+```
 
 ## Optimization levels
 
@@ -222,14 +244,8 @@ remain separate work. See the [variadic test guide](../Tests/CodeGen/Variadic/RE
 
 ## Scope and validation
 
-Integer narrowing warnings are enabled by default in the frontend. The driver
-accepts `-Wimplicit-int-conversion` and `-Wno-implicit-int-conversion`, applies
-them in command-line order, and forwards the final setting to each C compilation.
-They report source/destination types and target widths, with explanatory notes;
-they do not stop compilation. See [the semantic diagnostic scope](sema.md#integer-conversion-warnings).
-
 This is a native host-target driver. Cross-target selection, automatic SDK
-discovery outside macOS arm64, `-D`/`-U`, `-std`, debug options, dependency files, response files,
+discovery outside macOS arm64, debug options, dependency files, response files,
 stdin/stdout compilation, LTO, shared-library creation and installation/package
 rules remain future work. Language and ABI limitations remain those of CC1/CodeGen; adding
 the driver does not establish full C99 or hosted-library compatibility.

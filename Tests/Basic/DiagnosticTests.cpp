@@ -195,6 +195,33 @@ void testLevelsAndColor() {
         "forced error or caret color is missing");
 }
 
+void testWarningIDs() {
+  std::ostringstream stream;
+  DiagnosticEngine engine("test.c", "local", stream, DiagnosticColor::Never);
+  const SourceLoc loc{"test.c", 1, 1};
+  engine.report(loc, DiagnosticID::UnusedVariable, {"local"}, 5);
+  check(engine.diagnostics().empty() && stream.str().empty(),
+        "disabled warning produced a diagnostic");
+
+  WarningOptions options;
+  check(options.parse("-Wall") && options.parse("-Werror"),
+        "failed to enable warning group");
+  engine.setWarningOptions(options);
+  engine.report(loc, DiagnosticID::UnusedVariable, {"local"}, 5);
+  check(engine.errorCount() == 1 && engine.diagnostics().size() == 1,
+        "promoted warning was not counted exactly once");
+  const auto &record = engine.diagnostics().front();
+  check(record.id == DiagnosticID::UnusedVariable &&
+            record.level == DiagnosticLevel::Error && record.length == 5 &&
+            record.message == "unused variable 'local' [-Wunused-variable]",
+        "promotion lost diagnostic metadata");
+
+  engine.report(loc, DiagnosticID::PreprocessorWarning, {"#warning %0"});
+  check(engine.diagnostics().back().message == "#warning %0" &&
+            engine.errorCount() == 2,
+        "preprocessor warning text or severity changed");
+}
+
 void testRenderingBounds() {
   std::ostringstream output;
   DiagnosticEngine diagnostics("test.c", "x\n", output, DiagnosticColor::Never);
@@ -229,6 +256,7 @@ int main() {
     testLineComments();
     testStringEscapes();
     testLevelsAndColor();
+    testWarningIDs();
     testRenderingBounds();
     testPeek();
   } catch (const std::exception &error) {

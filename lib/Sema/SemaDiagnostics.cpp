@@ -62,7 +62,8 @@ bool booleanResult(const Expr &expr) {
 
 void Sema::diagnoseIntegerConversion(const Expr &expr, Type *from, Type *to,
                                      const std::string &context) {
-  if (!diag.warningOptions().implicitIntConversion || unevaluatedDepth ||
+  if (!diag.warningOptions().enabled(DiagnosticID::ImplicitIntConversion) ||
+      unevaluatedDepth ||
       !from->isIntegral() || !to->isIntegral() || to->kind == Type::BOOL)
     return;
   const unsigned sourceWidth = integerWidth(*from, target);
@@ -78,12 +79,9 @@ void Sema::diagnoseIntegerConversion(const Expr &expr, Type *from, Type *to,
   if (constant && fits(*constant, destinationWidth, to->isSigned()))
     return;
 
-  diag.warning(expr.loc, "implicit " + context + " conversion from '" +
-                             from->str() + "' (" + std::to_string(sourceWidth) +
-                             "-bit) to '" + to->str() + "' (" +
-                             std::to_string(destinationWidth) +
-                             "-bit) may lose integer precision "
-                             "[-Wimplicit-int-conversion]");
+  diag.report(expr.loc, DiagnosticID::ImplicitIntConversion,
+              {context, from->str(), std::to_string(sourceWidth), to->str(),
+               std::to_string(destinationWidth)});
   const auto maximum =
       (std::uint64_t{1} << (destinationWidth - (to->isSigned() ? 1 : 0))) - 1;
   const std::string minimum =

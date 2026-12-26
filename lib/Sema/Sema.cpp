@@ -55,15 +55,13 @@ void Sema::analyzeFunction(FuncDecl *fn, Scope parameters) {
   }
   analyzeBlock(fn->body, false);
 
-  if (diag.warningOptions().unusedParameter) {
+  if (diag.warningOptions().enabled(DiagnosticID::UnusedParameter)) {
     for (const auto *param : fn->params) {
       if (param->name.empty() || param->usedInSource || param->loc.systemHeader)
         continue;
 
-      diag.warning(param->loc,
-                   "unused parameter '" + param->name +
-                       "' [-Wunused-parameter]",
-                   param->name.size());
+      diag.report(param->loc, DiagnosticID::UnusedParameter, {param->name},
+                  param->name.size());
     }
   }
 

@@ -54,7 +54,8 @@ bool parseOptions(int argc, char **argv, DriverOptions &options,
     } else if (parseFlags && (arg == "-fcolor-diagnostics" ||
                               arg == "-fno-color-diagnostics")) {
       options.diagnosticColor = arg;
-    } else if (parseFlags && parseWarningOption(arg, options.warningOptions)) {
+    } else if (parseFlags && options.warningOptions.parse(arg)) {
+      continue;
     } else if (parseFlags && isMacroOption(arg)) {
       std::string option;
       std::string error;
@@ -172,10 +173,13 @@ void printHelp(std::ostream &output, const std::string &programName) {
          "  -UNAME              Undefine a preprocessor macro\n"
          "  -O0|-O1|-O2|-O3|-Os|-Oz  Select MLIR and native optimization\n"
          "  -v                  Print commands as they execute\n"
-         "  -W[no-]implicit-int-conversion  Control integer narrowing warnings "
+         "  -Wall, -Wno-all     Control unused local variable warnings\n"
+         "  -Wextra, -Wno-extra Control unused parameter warnings\n"
+         "  -W[no-]unused-variable, -W[no-]unused-parameter\n"
+         "                      Override the group setting for one warning\n"
+         "  -W[no-]implicit-int-conversion  Integer narrowing warnings (on)\n"
          "  -Werror             Treat warnings as errors\n"
          "  -Wno-error          Disable warning promotion\n"
-         "(on)\n"
          "  --cc1=PATH --tensorium-opt=PATH --mlir-translate=PATH "
          "--clang=PATH\n"
          "                      Override a pipeline tool\n"

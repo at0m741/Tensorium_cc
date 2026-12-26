@@ -38,6 +38,8 @@ endfunction()
 
 cc1_add_module(cc1_basic
   lib/Basic/Diagnostic.cpp
+  lib/Basic/DiagnosticIDs.cpp
+  lib/Basic/WarningOptions.cpp
   lib/Basic/SourceManager.cpp
   lib/Basic/TargetInfo.cpp
 )

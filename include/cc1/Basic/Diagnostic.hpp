@@ -2,12 +2,13 @@
 #include "cc1/Basic/SourceLocation.hpp"
 #include "cc1/Basic/WarningOptions.hpp"
 #include <cstddef>
+#include <initializer_list>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-enum class DiagnosticLevel { Note, Warning, Error, Fatal };
 enum class DiagnosticColor { Auto, Always, Never };
 
 struct Diagnostic {
@@ -17,6 +18,7 @@ struct Diagnostic {
   uint32_t col;
   std::string message;
   size_t length;
+  std::optional<DiagnosticID> id;
 };
 
 class DiagnosticEngine {
@@ -26,6 +28,9 @@ public:
                    DiagnosticColor color = DiagnosticColor::Auto);
 
   void report(DiagnosticLevel level, SourceLoc loc, const std::string &message,
+              size_t length = 1);
+  void report(SourceLoc loc, DiagnosticID id,
+              std::initializer_list<std::string_view> arguments = {},
               size_t length = 1);
   void addSource(const std::string &filename, const std::string &source);
   void setWarningOptions(WarningOptions options) { _warnings = options; }
@@ -48,6 +53,8 @@ public:
   const std::vector<Diagnostic> &diagnostics() const { return _diagnostics; }
 
 private:
+  void emit(DiagnosticLevel level, SourceLoc loc, std::string message,
+            size_t length, std::optional<DiagnosticID> id);
   void render(const Diagnostic &diagnostic);
 
   std::string _filename;

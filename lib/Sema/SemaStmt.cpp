@@ -5,7 +5,7 @@ namespace {
 void diagnoseUnusedVariables(DiagnosticEngine &diag,
                              const std::vector<Node *> &items) {
 
-  if (!diag.warningOptions().unusedVariable)
+  if (!diag.warningOptions().enabled(DiagnosticID::UnusedVariable))
     return;
 
   for (auto *item : items) {
@@ -22,9 +22,8 @@ void diagnoseUnusedVariables(DiagnosticEngine &diag,
     if (var->usedInSource)
       continue;
 
-    diag.warning(var->loc,
-                 "unused variable '" + var->name + "' [-Wunused-variable]",
-                 var->name.size());
+    diag.report(var->loc, DiagnosticID::UnusedVariable, {var->name},
+                var->name.size());
   }
 }
 

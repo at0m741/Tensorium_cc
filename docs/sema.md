@@ -92,6 +92,20 @@ same layout for diagnostics and code generation without evaluating the operand.
 Incomplete tentative file-scope arrays become one-element arrays
 at the end of the translation unit unless a later declaration completes them.
 
+## Warning diagnostics
+
+[DiagnosticKinds.def](../include/cc1/Basic/DiagnosticKinds.def) defines the
+ID, severity, individual option, default setting and message for each registered
+warning. [DiagnosticGroups.def](../include/cc1/Basic/DiagnosticGroups.def)
+lists the members of each [warning group](driver.md#warning-options).
+The diagnostic engine keeps the ID when `-Werror` changes the severity.
+
+Sema checks locals when it finishes their block or `for` scope. It checks
+parameters after analyzing the function body. An identifier in `sizeof(x)`,
+`(void)x` or an assignment counts as a use. A separate analysis would be needed
+to diagnose variables that are only written. The local check skips volatile
+objects and `extern` declarations. Both checks skip declarations in system headers.
+
 ## Integer conversion warnings
 
 Sema enables `-Wimplicit-int-conversion` by default. It diagnoses an implicit
@@ -115,9 +129,9 @@ The pointer difference has type `long` (64 bits), while the declared result is
 `[-2147483648, 2147483647]` may change. The same pointer-difference return does
 not narrow on the supported i386 target.
 
-Warnings do not change the typed AST or make compilation fail. Both frontend
+By default, warnings allow compilation to continue. Both frontend
 actions and the native driver accept `-Wno-implicit-int-conversion` to disable
-this diagnostic and `-Wimplicit-int-conversion` to enable it again; the last
+this diagnostic and `-Wimplicit-int-conversion` to enable it again. The last
 switch wins. Messages go to the diagnostic stream, keeping emitted MLIR and
 other output separate.
 

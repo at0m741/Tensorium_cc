@@ -889,7 +889,7 @@ bool Preprocessor::process(const SourceFile &file, unsigned depth,
         return false;
       }
       if (!system)
-        _diag.warning(loc, text);
+        _diag.report(loc, DiagnosticID::PreprocessorWarning, {text});
     } else {
       _diag.error(loc,
                   "unsupported preprocessing directive '#" + directive + "'");

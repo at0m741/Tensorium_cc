@@ -1,5 +1,6 @@
 #include "cc1/Basic/Diagnostic.hpp"
 #include <algorithm>
+#include <cassert>
 #include <cstdlib>
 #include <utility>
 
@@ -78,12 +79,48 @@ void DiagnosticEngine::addSource(const std::string &filename,
 
 void DiagnosticEngine::report(DiagnosticLevel level, SourceLoc loc,
                               const std::string &message, size_t length) {
+  emit(level, loc, message, length, std::nullopt);
+}
+
+void DiagnosticEngine::report(SourceLoc loc, DiagnosticID id,
+                              std::initializer_list<std::string_view> arguments,
+                              size_t length) {
+  if (!_warnings.enabled(id))
+    return;
+  const auto &info = getDiagnosticInfo(id);
+  std::string message;
+  // Only scan the template. An argument can itself contain a literal "%0".
+  auto format = info.message;
+  while (!format.empty()) {
+    if (format.size() >= 2 && format[0] == '%' &&
+        format[1] >= '0' && format[1] <= '9') {
+      auto index = static_cast<std::size_t>(format[1] - '0');
+      assert(index < arguments.size() && "missing diagnostic argument");
+      if (index < arguments.size())
+        message += arguments.begin()[index];
+      format.remove_prefix(2);
+    } else {
+      message += format.front();
+      format.remove_prefix(1);
+    }
+  }
+  if (!info.option.empty()) {
+    message += " [-W";
+    message += info.option;
+    message += ']';
+  }
+  emit(info.level, loc, std::move(message), length, id);
+}
+
+void DiagnosticEngine::emit(DiagnosticLevel level, SourceLoc loc,
+                            std::string message, size_t length,
+                            std::optional<DiagnosticID> id) {
   if (level == DiagnosticLevel::Warning && _warnings.warningsAsErrors)
     level = DiagnosticLevel::Error;
 
   _diagnostics.push_back({level, loc.filename ? loc.filename : _filename,
-                          loc.line, loc.col, message,
-                          std::max(size_t(1), length)});
+                          loc.line, loc.col, std::move(message),
+                          std::max(size_t(1), length), id});
 
   if (level == DiagnosticLevel::Error || level == DiagnosticLevel::Fatal)
     ++_errorCount;

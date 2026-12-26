@@ -1,0 +1,3 @@
+// Group spelling followed by the diagnostic IDs it controls.
+DIAG_GROUP("all", DiagnosticID::UnusedVariable)
+DIAG_GROUP("extra", DiagnosticID::UnusedParameter)

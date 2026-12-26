@@ -54,8 +54,8 @@ bool parseCompilerInvocation(int argc, char **argv,
 
     } else if (options && isOptimizationOption(arg)) {
       invocation.optimization = arg;
-    } else if (options && parseWarningOption(arg, warningOptions)) {
-      // Warning switches are applied in command-line order.
+    } else if (options && warningOptions.parse(arg)) {
+      continue;
     } else if (options && arg == "-fsyntax-only") {
       syntaxOnly = true;
     } else if (options && arg == "--dump-tokens") {
@@ -118,7 +118,8 @@ bool parseCompilerInvocation(int argc, char **argv,
            " [-I directory] [-isystem directory] [-isysroot directory] "
            "[-nostdinc] [-O0|-O1|-O2|-O3|-Os|-Oz] "
            "[-fcolor-diagnostics|-fno-color-diagnostics] "
-           "[-W[no-]implicit-int-conversion] <file.c>\n";
+           "[-Wall] [-Wextra] [-Werror] [-W[no-]unused-variable] "
+           "[-W[no-]unused-parameter] [-W[no-]implicit-int-conversion] <file.c>\n";
     return false;
   }
 

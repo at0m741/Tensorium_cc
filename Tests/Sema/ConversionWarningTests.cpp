@@ -34,7 +34,9 @@ void check(const TargetInfo &target, const std::string &fixture, bool enabled) {
   std::ostringstream output;
   DiagnosticEngine diag(path, source, output, DiagnosticColor::Never);
   WarningOptions warnings;
-  warnings.implicitIntConversion = enabled;
+  expect(warnings.parse(enabled ? "-Wimplicit-int-conversion"
+                                : "-Wno-implicit-int-conversion"),
+         "conversion warning option was rejected");
   diag.setWarningOptions(warnings);
   auto options = LangOptions::forc99();
   ASTContext ast;
@@ -51,7 +53,8 @@ void check(const TargetInfo &target, const std::string &fixture, bool enabled) {
   for (size_t i = 0; i < expectedLines.size(); ++i) {
     const auto &warning = records[2 * i];
     const auto &note = records[2 * i + 1];
-    expect(warning.level == DiagnosticLevel::Warning &&
+    expect(warning.id == DiagnosticID::ImplicitIntConversion &&
+               warning.level == DiagnosticLevel::Warning &&
                warning.filename == path && warning.line == expectedLines[i] &&
                warning.col > 0 &&
                warning.message.find("[-Wimplicit-int-conversion]") !=

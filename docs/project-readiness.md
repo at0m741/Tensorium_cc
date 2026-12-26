@@ -89,9 +89,10 @@ codes with Clang for valid, empty and malformed inputs.
   against Clang, including small and large records.
 - [ ] Support C-defined variadic functions and platform `va_list` operations.
   Verify mixed argument types and register-to-stack transitions.
+- [x] Support `-Wall` for unused locals, `-Wextra` for unused parameters and
+  `-Werror` for enabled warnings. Test individual overrides in both drivers.
 - [ ] Check literal `printf` formats after argument promotions, including
-  `%zu` with an `int`. Add missing-return and uninitialized-read diagnostics
-  and implement meaningful `-Wall`, `-Wextra` and `-Werror` behavior.
+  `%zu` with an `int`. Add missing-return and uninitialized-read diagnostics.
 - [ ] Preserve source locations through lowering and support `-g`. Verify
   file/line breakpoints and a backtrace across two source files.
 - [ ] Build and link a library with a separate client. Exercise a static
