@@ -180,6 +180,8 @@ void printHelp(std::ostream &output, const std::string &programName) {
          "  -W[no-]implicit-int-conversion  Integer narrowing warnings (on)\n"
          "  -Werror             Treat warnings as errors\n"
          "  -Wno-error          Disable warning promotion\n"
+         "  -Werror=NAME        Enable a warning or group and treat it as an error\n"
+         "  -Wno-error=NAME     Keep it as a warning if enabled\n"
          "  --cc1=PATH --tensorium-opt=PATH --mlir-translate=PATH "
          "--clang=PATH\n"
          "                      Override a pipeline tool\n"

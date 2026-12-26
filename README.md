@@ -46,7 +46,8 @@ alternate native driver executable.
 
 Use `-Wall` for unused local variables and `-Wextra` for unused parameters.
 Integer narrowing warnings are enabled by default. Use `-Werror` to promote
-enabled warnings to errors. See [warning groups and overrides](docs/driver.md#warning-options).
+enabled warnings to errors or `-Werror=unused-parameter` to enable and promote
+one check. See [warning groups and overrides](docs/driver.md#warning-options).
 
 On macOS arm64, CC1 finds the SDK and compiler headers automatically. The
 [combined example](Tests/Frontend/SystemHeaders/all.c) uses eight standard

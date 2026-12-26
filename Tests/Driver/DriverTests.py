@@ -142,6 +142,11 @@ class Tests:
         assert group not in result.stderr, result.stderr
         self.driver("-Wunknown-tensorium-warning", source, status=1,
                     contains="unsupported option")
+        result = self.driver("-Werror=implicit-int-conversion", "-c", source,
+                             "-o", "narrow.o", status=1, contains="error: implicit return")
+        assert "note:" in result.stderr and group in result.stderr, result.stderr
+        self.driver("-Wno-error=implicit-int-conversion", "-Werror", "-c", source,
+                    "-o", "narrow.o", contains="warning: implicit return")
 
     def warning_groups(self):
         source = self.fixtures.parent.parent / "Sema" / "fixtures" / "warning_groups.c"
@@ -158,6 +163,17 @@ class Tests:
         result = self.driver("-Wextra", "-Wno-extra", "-Wall", "-Wno-unused-variable",
                              "-Werror", "-c", source, "-o", "silent.o")
         assert "[-Wunused-" not in result.stderr, result.stderr
+
+        result = self.driver("-Werror=all", "-Wno-error=unused-parameter", "-Wextra",
+                             "-Werror", "-c", source, "-o", "mixed.o", status=1,
+                             contains="error: unused variable 'spare'")
+        assert "warning: unused parameter 'ignored'" in result.stderr, result.stderr
+        self.driver("-Werror=unused-parameter", "-Wno-error", "-c", source,
+                    "-o", "promoted.o", status=1, contains="error: unused parameter")
+        result = self.driver("-Werror=unused-variable", "-Wno-unused-variable",
+                             "-Wno-error=extra", "-c", source, "-o", "disabled.o")
+        assert "[-Wunused-" not in result.stderr, result.stderr
+        self.driver("-Werror=unknown", source, status=1, contains="unsupported option")
 
     def object_link(self):
         self.driver(self.includes(), "-c", self.source("helper.c"), "-o", "helper.o")

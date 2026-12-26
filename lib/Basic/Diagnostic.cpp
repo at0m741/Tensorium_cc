@@ -115,7 +115,7 @@ void DiagnosticEngine::report(SourceLoc loc, DiagnosticID id,
 void DiagnosticEngine::emit(DiagnosticLevel level, SourceLoc loc,
                             std::string message, size_t length,
                             std::optional<DiagnosticID> id) {
-  if (level == DiagnosticLevel::Warning && _warnings.warningsAsErrors)
+  if (level == DiagnosticLevel::Warning && _warnings.treatAsError(id))
     level = DiagnosticLevel::Error;
 
   _diagnostics.push_back({level, loc.filename ? loc.filename : _filename,

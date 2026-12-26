@@ -118,7 +118,7 @@ bool parseCompilerInvocation(int argc, char **argv,
            " [-I directory] [-isystem directory] [-isysroot directory] "
            "[-nostdinc] [-O0|-O1|-O2|-O3|-Os|-Oz] "
            "[-fcolor-diagnostics|-fno-color-diagnostics] "
-           "[-Wall] [-Wextra] [-Werror] [-W[no-]unused-variable] "
+           "[-Wall] [-Wextra] [-W[no-]error[=NAME]] [-W[no-]unused-variable] "
            "[-W[no-]unused-parameter] [-W[no-]implicit-int-conversion] <file.c>\n";
     return false;
   }

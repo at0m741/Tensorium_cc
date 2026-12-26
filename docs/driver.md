@@ -60,6 +60,23 @@ build-mlir/cc1 -Wall -Wextra -Werror -fsyntax-only source.c
 build-mlir/cc1 -Wall -Wextra -Wno-unused-parameter -c source.c
 ```
 
+Use `-Werror=NAME` to enable a check and promote it to an error. Use
+`-Wno-error=NAME` to keep that check at warning severity if enabled. Both
+accept individual names such as `unused-parameter` and group names such as
+`all` and `extra`. Empty or unknown names are rejected.
+
+The compiler resolves enablement and severity independently. For severity,
+an individual setting takes precedence over a group setting, which takes
+precedence over the global setting. At equal specificity the last setting
+wins. For example, `-Werror=unused-variable -Wno-unused-variable` emits no
+diagnostic for an unused local. The following commands show a global policy
+with one exception and a single promoted check.
+
+```sh
+build-mlir/cc1 -Wall -Wextra -Werror -Wno-error=unused-parameter -c source.c
+build-mlir/cc1 -Werror=implicit-int-conversion -fsyntax-only source.c
+```
+
 ## Optimization levels
 
 The last optimization flag wins. Both `cc1 --emit-mlir` and native compilation
