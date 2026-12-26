@@ -31,10 +31,26 @@ Nonzero subnormals are supported. Overflow and nonzero literals that round
 to zero produce a range error. A leading minus is a separate unary operator
 and floating negation is still pending.
 
-Direct nonvariadic functions accept and return matching floating types.
-The [scalar tests](../Tests/CodeGen/Floating/) inspect MLIR constants for
-i386, x86-64 and AArch64. The native driver tests link a Clang caller and
-callee with Tensorium code at `-O0` and `-O2`.
+Direct nonvariadic functions accept and return `float` and `double`.
+`emitArithmeticConversion` handles explicit casts and implicit conversions
+in local initializers, assignments, arguments and returns. It uses
+`arith.extf` and `arith.truncf` to change precision. The C integer type
+selects the signed or unsigned operation for conversions between integers
+and floating-point values. Conversion to an integer other than `_Bool`
+truncates toward zero when the result is representable. CodeGen emits no
+runtime range check. Conversion to `_Bool` uses `arith.cmpf une` against
+zero, so both signed zeros yield false and NaN yields true.
+
+The [scalar tests](../Tests/CodeGen/Floating/) inspect MLIR constants and
+conversions for i386, x86-64 and AArch64. The native driver tests link
+`valid/scalars.c` with the Clang-compiled `abi/scalars.c` at `-O0` and
+`-O2`. To run the standalone conversion test from the repository root,
+use the following commands.
+
+```sh
+./build/cc1 -std=c99 -Wall -Wextra -Werror -O2 Tests/CodeGen/Floating/valid/conversions.c -o /tmp/conversions
+/tmp/conversions
+```
 
 ### Storage and control flow
 

@@ -74,6 +74,8 @@ private:
 
   mlir::Type lowerType(const ::Type &type, SourceLoc loc);
   mlir::Type lowerRecord(const ::Type &type, SourceLoc loc);
+  mlir::Value emitArithmeticConversion(mlir::Value value, const Type &from,
+                                       const Type &to, SourceLoc loc);
   mlir::Value emitIntegerConversion(mlir::Value value, const Type &from,
                                     const Type &to, SourceLoc loc);
   mlir::Value emitPointerConversion(const Expr &operand, const Type &to,

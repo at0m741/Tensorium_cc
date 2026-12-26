@@ -56,6 +56,9 @@ class Tests:
     def floating_scalars(self):
         fixtures = self.fixtures.parent.parent / "CodeGen" / "Floating"
         for level in ("-O0", "-O2"):
+            self.driver(level, "-std=c99", "-Wall", "-Wextra", "-Werror",
+                        fixtures / "valid" / "conversions.c", "-o", "conversions")
+            self.run([self.directory / "conversions"])
             self.run([self.args.clang, level, "-c", fixtures / "abi" / "scalars.c",
                       "-o", "runner.o"])
             self.driver(level, fixtures / "valid" / "scalars.c", "runner.o",

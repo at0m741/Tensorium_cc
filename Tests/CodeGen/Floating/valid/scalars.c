@@ -23,3 +23,14 @@ double call_f64(void) {
     double x = 1.;
     return external_f64(identity_f64(x));
 }
+
+double from_float(float x) { return x; }
+float from_double(double x) { return (float)x; }
+float from_signed(int x) { return (float)x; }
+double from_unsigned(unsigned int x) { return x; }
+int to_signed(double x) { return (int)x; }
+unsigned int to_unsigned(double x) { return x; }
+int to_bool(double x) { return (_Bool)x; }
+long to_long(float x) { return x; }
+double from_ull(unsigned long long x) { return x; }
+unsigned long long to_ull(double x) { return (unsigned long long)x; }

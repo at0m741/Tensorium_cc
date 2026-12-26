@@ -675,7 +675,7 @@ void rejects_unsupported_constructs() {
   };
   const Case cases[] = {
       {"int f(float a, float b) { return a + b; }",
-       "does not support this implicit conversion"},
+       "binary arithmetic currently requires integer operands"},
       {"int f(volatile int x) { return x; }", "volatile parameter storage"},
       {"int f(void) { static int x; return x; }",
        "automatic scalar local storage"},

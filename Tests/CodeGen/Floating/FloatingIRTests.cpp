@@ -59,6 +59,37 @@ bool checkScalarIR(const char *source, TargetInfo target) {
       return false;
     }
   }
+  struct Conversion {
+    const char *name;
+    const char *opcode;
+    unsigned width;
+  };
+  const Conversion conversions[] = {
+      {"from_float", "arith.extf", 64},
+      {"from_double", "arith.truncf", 32},
+      {"from_signed", "arith.sitofp", 32},
+      {"from_unsigned", "arith.uitofp", 64},
+      {"to_signed", "arith.fptosi", 32},
+      {"to_unsigned", "arith.fptoui", 32},
+      {"to_long", "arith.fptosi", unsigned(target.sizeofLong * 8)},
+      {"from_ull", "arith.uitofp", 64},
+      {"to_ull", "arith.fptoui", 64}};
+  for (const auto &conversion : conversions) {
+    auto value = returned(conversion.name);
+    auto *op = value ? value.getDefiningOp() : nullptr;
+    if (!op || op->getName().getStringRef() != conversion.opcode ||
+        value.getType().getIntOrFloatBitWidth() != conversion.width) {
+      std::cerr << "Unexpected conversion in " << conversion.name << '\n';
+      return false;
+    }
+  }
+  auto truth = returned("to_bool");
+  auto ext = truth ? truth.getDefiningOp<mlir::arith::ExtUIOp>() : nullptr;
+  auto cmp = ext ? ext.getIn().getDefiningOp<mlir::arith::CmpFOp>() : nullptr;
+  if (!cmp || cmp.getPredicate() != mlir::arith::CmpFPredicate::UNE) {
+    std::cerr << "Expected unordered nonzero comparison for _Bool\n";
+    return false;
+  }
   return true;
 }
 } // namespace

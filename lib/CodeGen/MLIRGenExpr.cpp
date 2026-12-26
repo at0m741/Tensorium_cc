@@ -218,10 +218,10 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
       return emitPointerConversion(*cast->operand, *cast->type, cast->loc, false);
     if ((cast->kind == ImplicitCastKind::Arithmetic ||
          cast->kind == ImplicitCastKind::DefaultArgumentPromotion) &&
-        cast->operand->type->isIntegral() && cast->type->isIntegral()) {
-      return emitIntegerConversion(emitExpr(*cast->operand),
-                                   *cast->operand->type, *cast->type,
-                                   cast->loc);
+        cast->operand->type->isArithmetic() && cast->type->isArithmetic()) {
+      return emitArithmeticConversion(emitExpr(*cast->operand),
+                                      *cast->operand->type, *cast->type,
+                                      cast->loc);
     }
     diag.error(cast->loc,
                "MLIR generation does not support this implicit conversion yet");

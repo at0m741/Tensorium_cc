@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 
 float identity_f32(float);
 double identity_f64(double);
@@ -12,6 +13,16 @@ float tie(void);
 float above_tie(void);
 float call_f32(void);
 double call_f64(void);
+double from_float(float);
+float from_double(double);
+float from_signed(int);
+double from_unsigned(unsigned int);
+int to_signed(double);
+unsigned int to_unsigned(double);
+int to_bool(double);
+long to_long(float);
+double from_ull(unsigned long long);
+unsigned long long to_ull(double);
 
 float external_f32(float value) { return value + 1.0f; }
 double external_f64(double value) { return value + 0.5; }
@@ -40,5 +51,18 @@ int main(void) {
         return 4;
     if (call_f32() != 1.25f || call_f64() != 1.5)
         return 5;
+    if (bits64(from_float(-0.0f)) != bits64(-0.0) ||
+        bits32(from_double(1.000000059604644775390625)) != 0x3f800000)
+        return 6;
+    if (from_signed(-1234) != -1234.0f || from_unsigned(4000000001U) != 4000000001.0)
+        return 7;
+    if (to_signed(-42.875) != -42 || to_unsigned(4000000001.5) != 4000000001U ||
+        to_long(-42.75f) != -42L)
+        return 8;
+    if (to_bool(0.0) || to_bool(-0.0) || !to_bool(NAN) ||
+        !to_bool(-INFINITY) || !to_bool(0.125))
+        return 9;
+    if (from_ull(1ULL << 63) != 0x1p63 || to_ull(0x1p63) != (1ULL << 63))
+        return 10;
     return 0;
 }

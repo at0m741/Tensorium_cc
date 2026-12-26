@@ -385,7 +385,7 @@ Type *Sema::analyzeExpr(Expr *&expr) {
     if (result->isPointer() && nullConstant(c->operand)) {
       expr = c->operand;
       cast(expr, result, ImplicitCastKind::NullToPointer);
-    } else if (result->isIntegral() && operand->isIntegral()) {
+    } else if (result->isArithmetic() && operand->isArithmetic()) {
       expr = c->operand;
       cast(expr, result, ImplicitCastKind::Arithmetic);
     } else if (operand->isPointer() && result->kind == sizeType()->kind) {

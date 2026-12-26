@@ -26,8 +26,8 @@ memory uses the `tensorium_to_llvm` library and the
 - Native `int`, unsigned int, long, unsigned long, long long and unsigned long
   long function results. Narrow integer return ABI extensions remain unfinished.
 
-Floating-point storage is supported by the dialect and lowering; the existing
-frontend's floating-point expressions/conversions remain limited. Integer
+The frontend supports floating-point storage and [scalar conversions](mlir_backend.md#floating-point-scalars).
+Floating-point arithmetic remains pending. Integer
 operators and lazy expressions are covered by the [operator tests](../Tests/CodeGen/Operators/README.md).
 Explicit array bounds must currently be positive integer literals. Character
 arrays can infer an omitted bound from a narrow string initializer. Globals

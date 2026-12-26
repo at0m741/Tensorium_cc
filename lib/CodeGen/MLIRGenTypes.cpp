@@ -1,7 +1,5 @@
 #include "cc1/CodeGen/MLIRGen.hpp"
-#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumTypes.h"
-#include "tensorium/Support/Builders.h"
 
 mlir::Type MLIRGen::lowerType(const ::Type &type, SourceLoc loc) {
   switch (type.kind) {
@@ -84,40 +82,4 @@ mlir::Type MLIRGen::lowerType(const ::Type &type, SourceLoc loc) {
                         "' yet");
     return {};
   }
-}
-
-mlir::Value MLIRGen::emitIntegerConversion(mlir::Value value, const Type &from,
-                                           const Type &to,
-                                           SourceLoc sourceLoc) {
-  using tensorium::createOp;
-  if (!value)
-    return {};
-  auto destination = lowerType(to, sourceLoc);
-  if (!destination)
-    return {};
-  auto source = mlir::dyn_cast<mlir::IntegerType>(value.getType());
-  auto result = mlir::dyn_cast<mlir::IntegerType>(destination);
-  if (!source || !result) {
-    diag.error(sourceLoc, "integer conversion requires integer MLIR types");
-    return {};
-  }
-  auto loc = builder.getUnknownLoc();
-  if (to.kind == Type::BOOL) {
-    auto zero = createOp<mlir::arith::ConstantOp>(
-        builder, loc, builder.getIntegerAttr(source, 0));
-    return createOp<mlir::arith::CmpIOp>(builder, loc,
-                                         mlir::arith::CmpIPredicate::ne, value,
-                                         zero.getResult())
-        .getResult();
-  }
-  if (source == result)
-    return value;
-  if (source.getWidth() > result.getWidth())
-    return createOp<mlir::arith::TruncIOp>(builder, loc, result, value)
-        .getResult();
-  return from.isSigned()
-             ? createOp<mlir::arith::ExtSIOp>(builder, loc, result, value)
-                   .getResult()
-             : createOp<mlir::arith::ExtUIOp>(builder, loc, result, value)
-                   .getResult();
 }

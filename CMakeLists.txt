@@ -153,6 +153,7 @@ if(CC1_ENABLE_MLIR)
   cc1_add_module(cc1_codegen
     lib/CodeGen/MLIRGen.cpp
     lib/CodeGen/MLIRGenTypes.cpp
+    lib/CodeGen/MLIRGenConversions.cpp
     lib/CodeGen/MLIRGenRecords.cpp
     lib/CodeGen/MLIRGenExpr.cpp
     lib/CodeGen/MLIRGenFloating.cpp
