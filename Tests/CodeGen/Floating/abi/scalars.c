@@ -23,6 +23,13 @@ int to_bool(double);
 long to_long(float);
 double from_ull(unsigned long long);
 unsigned long long to_ull(double);
+float add_f32(float, float);
+double sub_f64(double, float);
+float mul_f32(int, float);
+double div_f64(unsigned int, double);
+float negate_f32(float);
+double negate_f64(double);
+float positive_f32(float);
 
 float external_f32(float value) { return value + 1.0f; }
 double external_f64(double value) { return value + 0.5; }
@@ -64,5 +71,14 @@ int main(void) {
         return 9;
     if (from_ull(1ULL << 63) != 0x1p63 || to_ull(0x1p63) != (1ULL << 63))
         return 10;
+    if (add_f32(16777216.0f, 1.0f) != 16777216.0f ||
+        sub_f64(16777217.0, 16777216.0f) != 1.0)
+        return 11;
+    if (mul_f32(-3, .5f) != -1.5f || div_f64(4000000001U, 2.) != 2000000000.5)
+        return 12;
+    if (bits32(negate_f32(0.f)) != bits32(-0.f) ||
+        bits64(negate_f64(-0.)) != bits64(0.) ||
+        bits32(positive_f32(-0.f)) != bits32(-0.f))
+        return 13;
     return 0;
 }

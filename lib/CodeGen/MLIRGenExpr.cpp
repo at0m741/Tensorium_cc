@@ -157,11 +157,13 @@ mlir::Value MLIRGen::emitExpr(const Expr &expr) {
           .getResult();
     }
     if ((unary->op == UnaryOp::NEG || unary->op == UnaryOp::POS) &&
-        expr.type->isIntegral()) {
+        expr.type->isArithmetic()) {
       auto value = emitExpr(*unary->operand);
       if (!value || unary->op == UnaryOp::POS)
         return value;
       auto loc = builder.getUnknownLoc();
+      if (expr.type->isFloating())
+        return createOp<mlir::arith::NegFOp>(builder, loc, value).getResult();
       auto zero = createOp<mlir::arith::ConstantOp>(
           builder, loc, builder.getIntegerAttr(value.getType(), 0));
       return createOp<mlir::arith::SubIOp>(builder, loc, zero.getResult(),

@@ -34,10 +34,11 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
   }
   if (binary.op >= BinaryOp::ADD_ASSIGN &&
       binary.op <= BinaryOp::RSHIFT_ASSIGN) {
-    if (!binary.computationType || !binary.computationType->isIntegral() ||
-        !binary.lhs->type->isIntegral() || !binary.rhs->type->isIntegral()) {
+    if (!binary.computationType || !binary.computationType->isArithmetic() ||
+        !binary.lhs->type->isArithmetic() ||
+        !binary.rhs->type->isArithmetic()) {
       diag.error(binary.loc,
-                 "MLIR compound arithmetic requires integer operands");
+                 "compound assignment requires arithmetic operands");
       return {};
     }
     BinaryOp operation;
@@ -79,22 +80,21 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
     Address address = emitLValue(*binary.lhs);
     if (!address)
       return {};
-    auto lhs = emitIntegerConversion(emitLoad(address), *binary.lhs->type,
-                                     *binary.computationType, binary.loc);
+    // Sema already converted the rhs. The lhs retains its original lvalue type.
+    const Type &computation = *binary.computationType;
+    auto lhs = emitArithmeticConversion(emitLoad(address), *binary.lhs->type,
+                                        computation, binary.loc);
     if (!lhs)
       return {};
     auto rhs = emitExpr(*binary.rhs);
-    if (operation != BinaryOp::LSHIFT && operation != BinaryOp::RSHIFT)
-      rhs = emitIntegerConversion(rhs, *binary.rhs->type,
-                                  *binary.computationType, binary.loc);
     if (!rhs)
       return {};
-    auto result = emitIntegerBinary(operation, lhs, rhs,
-                                    *binary.computationType, binary.loc);
+    auto result =
+        emitArithmeticBinary(operation, lhs, rhs, computation, binary.loc);
     if (!result)
       return {};
-    result = emitIntegerConversion(result, *binary.computationType,
-                                   *binary.lhs->type, binary.loc);
+    result = emitArithmeticConversion(result, computation, *binary.lhs->type,
+                                      binary.loc);
     if (result)
       emitStore(result, address);
     return result;
@@ -243,9 +243,8 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
         .getResult();
 #endif
   }
-  if (!binary.type || !binary.type->isIntegral()) {
-    diag.error(binary.loc,
-               "MLIR binary arithmetic currently requires integer operands");
+  if (!binary.type || !binary.type->isArithmetic()) {
+    diag.error(binary.loc, "expected an arithmetic result type");
     return {};
   }
   auto lhs = emitExpr(*binary.lhs);
@@ -254,7 +253,38 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
   auto rhs = emitExpr(*binary.rhs);
   if (!rhs)
     return {};
-  return emitIntegerBinary(binary.op, lhs, rhs, *binary.type, binary.loc);
+  return emitArithmeticBinary(binary.op, lhs, rhs, *binary.type, binary.loc);
+}
+
+mlir::Value MLIRGen::emitArithmeticBinary(BinaryOp op, mlir::Value lhs,
+                                          mlir::Value rhs, const Type &type,
+                                          SourceLoc sourceLoc) {
+  if (type.isIntegral())
+    return emitIntegerBinary(op, lhs, rhs, type, sourceLoc);
+
+  using tensorium::createOp;
+  auto resultType = lowerType(type, sourceLoc);
+  if (!resultType)
+    return {};
+  if (!mlir::isa<mlir::FloatType>(resultType) || lhs.getType() != resultType ||
+      rhs.getType() != resultType) {
+    diag.error(sourceLoc, "MLIR floating operands do not match the typed AST");
+    return {};
+  }
+  auto loc = builder.getUnknownLoc();
+  switch (op) {
+  case BinaryOp::ADD:
+    return createOp<mlir::arith::AddFOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::SUB:
+    return createOp<mlir::arith::SubFOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::MUL:
+    return createOp<mlir::arith::MulFOp>(builder, loc, lhs, rhs).getResult();
+  case BinaryOp::DIV:
+    return createOp<mlir::arith::DivFOp>(builder, loc, lhs, rhs).getResult();
+  default:
+    diag.error(sourceLoc, "invalid floating-point binary operator");
+    return {};
+  }
 }
 
 mlir::Value MLIRGen::emitIntegerBinary(BinaryOp op, mlir::Value lhs,

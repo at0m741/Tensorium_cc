@@ -59,12 +59,12 @@ bool checkScalarIR(const char *source, TargetInfo target) {
       return false;
     }
   }
-  struct Conversion {
+  struct Operation {
     const char *name;
     const char *opcode;
     unsigned width;
   };
-  const Conversion conversions[] = {
+  const Operation operations[] = {
       {"from_float", "arith.extf", 64},
       {"from_double", "arith.truncf", 32},
       {"from_signed", "arith.sitofp", 32},
@@ -73,15 +73,27 @@ bool checkScalarIR(const char *source, TargetInfo target) {
       {"to_unsigned", "arith.fptoui", 32},
       {"to_long", "arith.fptosi", unsigned(target.sizeofLong * 8)},
       {"from_ull", "arith.uitofp", 64},
-      {"to_ull", "arith.fptoui", 64}};
-  for (const auto &conversion : conversions) {
-    auto value = returned(conversion.name);
+      {"to_ull", "arith.fptoui", 64},
+      {"add_f32", "arith.addf", 32},
+      {"sub_f64", "arith.subf", 64},
+      {"mul_f32", "arith.mulf", 32},
+      {"div_f64", "arith.divf", 64},
+      {"negate_f32", "arith.negf", 32},
+      {"negate_f64", "arith.negf", 64}};
+  for (const auto &expected : operations) {
+    auto value = returned(expected.name);
     auto *op = value ? value.getDefiningOp() : nullptr;
-    if (!op || op->getName().getStringRef() != conversion.opcode ||
-        value.getType().getIntOrFloatBitWidth() != conversion.width) {
-      std::cerr << "Unexpected conversion in " << conversion.name << '\n';
+    if (!op || op->getName().getStringRef() != expected.opcode ||
+        value.getType().getIntOrFloatBitWidth() != expected.width) {
+      std::cerr << "Expected " << expected.opcode << " in " << expected.name
+                << '\n';
       return false;
     }
+  }
+  auto positive = returned("positive_f32");
+  if (!positive || !mlir::isa<mlir::BlockArgument>(positive)) {
+    std::cerr << "Expected unary plus to preserve its operand\n";
+    return false;
   }
   auto truth = returned("to_bool");
   auto ext = truth ? truth.getDefiningOp<mlir::arith::ExtUIOp>() : nullptr;

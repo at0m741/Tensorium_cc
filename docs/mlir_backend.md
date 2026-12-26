@@ -28,8 +28,15 @@ The frontend lowers decimal literals with an `f` or `F` suffix to `f32` and
 unsuffixed decimal floating literals to `f64`. It parses the source spelling
 with `llvm::APFloat` at the destination precision, rounding ties to even.
 Nonzero subnormals are supported. Overflow and nonzero literals that round
-to zero produce a range error. A leading minus is a separate unary operator
-and floating negation is still pending.
+to zero produce a range error. Unary plus preserves the operand. Unary minus
+uses `arith.negf` to flip the sign, including for zero.
+
+Sema applies the usual arithmetic conversions to mixed operands. CodeGen
+emits `arith.addf`, `arith.subf`, `arith.mulf` and `arith.divf` in the
+common type without fast-math flags. For compound assignments it evaluates
+the destination address once, computes in the common type and converts the
+result back to the destination type before storing and returning it.
+Prefix updates return the new value and postfix updates return the old one.
 
 Direct nonvariadic functions accept and return `float` and `double`.
 `emitArithmeticConversion` handles explicit casts and implicit conversions
@@ -44,12 +51,14 @@ zero, so both signed zeros yield false and NaN yields true.
 The [scalar tests](../Tests/CodeGen/Floating/) inspect MLIR constants and
 conversions for i386, x86-64 and AArch64. The native driver tests link
 `valid/scalars.c` with the Clang-compiled `abi/scalars.c` at `-O0` and
-`-O2`. To run the standalone conversion test from the repository root,
-use the following commands.
+`-O2`. Run the standalone conversion and arithmetic tests from the
+repository root with the following commands.
 
 ```sh
 ./build/cc1 -std=c99 -Wall -Wextra -Werror -O2 Tests/CodeGen/Floating/valid/conversions.c -o /tmp/conversions
 /tmp/conversions
+./build/cc1 -std=c99 -Wall -Wextra -Werror -O2 Tests/CodeGen/Floating/valid/arithmetic.c -o /tmp/arithmetic
+/tmp/arithmetic
 ```
 
 ### Storage and control flow

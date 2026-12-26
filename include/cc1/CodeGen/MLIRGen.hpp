@@ -83,6 +83,9 @@ private:
   mlir::Value emitExpr(const Expr &expr);
   mlir::Value emitFloatingLiteral(const FloatLitExpr &literal);
   mlir::Value emitBinary(const BinaryExpr &binary);
+  mlir::Value emitArithmeticBinary(BinaryOp op, mlir::Value lhs,
+                                   mlir::Value rhs, const Type &type,
+                                   SourceLoc loc);
   mlir::Value emitIntegerBinary(BinaryOp op, mlir::Value lhs, mlir::Value rhs,
                                 const Type &type, SourceLoc loc);
   mlir::Value emitShortCircuit(const BinaryExpr &binary);

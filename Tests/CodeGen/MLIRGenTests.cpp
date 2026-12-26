@@ -674,8 +674,6 @@ void rejects_unsupported_constructs() {
     const char *message;
   };
   const Case cases[] = {
-      {"int f(float a, float b) { return a + b; }",
-       "binary arithmetic currently requires integer operands"},
       {"int f(volatile int x) { return x; }", "volatile parameter storage"},
       {"int f(void) { static int x; return x; }",
        "automatic scalar local storage"},

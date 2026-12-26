@@ -86,7 +86,9 @@ codes with Clang for valid, empty and malformed inputs.
   with matching types. Check exact bits and both call directions with Clang.
 - [x] Lower explicit and implicit conversions between `float`, `double`,
   signed and unsigned integers, and `_Bool`. Check signed zeros and NaN.
-- [ ] Implement floating arithmetic, comparisons, hexadecimal
+- [x] Lower floating arithmetic, mixed expressions, compound assignments and
+  prefix/postfix updates. Test signed zero and rounding on assignment.
+- [ ] Implement floating comparisons, conditions, hexadecimal
   literals and promotion to `double` for variadic calls.
 - [ ] Implement target ABI rules for narrow integer parameters/results and
   records passed or returned by value. Test both caller/callee directions

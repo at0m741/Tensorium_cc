@@ -34,3 +34,11 @@ int to_bool(double x) { return (_Bool)x; }
 long to_long(float x) { return x; }
 double from_ull(unsigned long long x) { return x; }
 unsigned long long to_ull(double x) { return (unsigned long long)x; }
+
+float add_f32(float x, float y) { return x + y; }
+double sub_f64(double x, float y) { return x - y; }
+float mul_f32(int x, float y) { return x * y; }
+double div_f64(unsigned int x, double y) { return x / y; }
+float negate_f32(float x) { return -x; }
+double negate_f64(double x) { return -x; }
+float positive_f32(float x) { return +x; }

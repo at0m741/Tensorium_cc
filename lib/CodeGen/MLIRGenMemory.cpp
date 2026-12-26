@@ -193,6 +193,13 @@ mlir::Value MLIRGen::emitUpdate(const UnaryExpr &expr) {
     next = createOp<tensorium::PtrOffsetOp>(builder, loc, old.getType(), old,
                                             one.getResult())
                .getResult();
+  } else if (expr.type->isFloating()) {
+    auto one = createOp<mlir::arith::ConstantOp>(
+        builder, loc, builder.getFloatAttr(old.getType(), 1.0));
+    next = emitArithmeticBinary(decrement ? BinaryOp::SUB : BinaryOp::ADD, old,
+                                one.getResult(), *expr.type, expr.loc);
+    if (!next)
+      return {};
   } else if (expr.type->isIntegral() && expr.type->kind != Type::BOOL) {
     auto one = createOp<mlir::arith::ConstantOp>(
         builder, loc, builder.getIntegerAttr(old.getType(), 1));
@@ -203,8 +210,7 @@ mlir::Value MLIRGen::emitUpdate(const UnaryExpr &expr) {
             : createOp<mlir::arith::AddIOp>(builder, loc, old, one.getResult())
                   .getResult();
   } else {
-    diag.error(expr.loc,
-               "MLIR increment/decrement requires an integer or pointer");
+    diag.error(expr.loc, "unsupported type for MLIR increment/decrement");
     return {};
   }
   emitStore(next, address);
