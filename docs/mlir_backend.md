@@ -48,10 +48,25 @@ truncates toward zero when the result is representable. CodeGen emits no
 runtime range check. Conversion to `_Bool` uses `arith.cmpf une` against
 zero, so both signed zeros yield false and NaN yields true.
 
+### Comparisons
+
+`emitComparison` produces an `i1` with `arith.cmpi`, `arith.cmpf` or
+`tensorium.ptr_cmp` after Sema converts the operands to their common type.
+A branch on a comparison consumes the result directly. A comparison used
+as a C value extends the result to `int` with `arith.extui`.
+
+Floating comparisons use ordered predicates for `==`, `<`, `>`, `<=` and
+`>=`. Only `!=` uses the unordered predicate `une`, so it is true when
+either operand is NaN. Both signs of zero compare equal. Direct floating
+conditions such as `if (x)` still require an explicit comparison or a
+conversion to `_Bool`.
+
+### Floating-point tests
+
 The [scalar tests](../Tests/CodeGen/Floating/) inspect MLIR constants and
-conversions for i386, x86-64 and AArch64. The native driver tests link
+operations for i386, x86-64 and AArch64. The native driver tests link
 `valid/scalars.c` with the Clang-compiled `abi/scalars.c` at `-O0` and
-`-O2`. Run the standalone conversion and arithmetic tests from the
+`-O2`. Run the standalone conversion, arithmetic and comparison tests from the
 repository root with the following commands.
 
 ```sh
@@ -59,6 +74,8 @@ repository root with the following commands.
 /tmp/conversions
 ./build/cc1 -std=c99 -Wall -Wextra -Werror -O2 Tests/CodeGen/Floating/valid/arithmetic.c -o /tmp/arithmetic
 /tmp/arithmetic
+./build/cc1 -std=c99 -Wall -Wextra -Werror -O2 Tests/CodeGen/Floating/valid/comparisons.c -o /tmp/comparisons
+/tmp/comparisons
 ```
 
 ### Storage and control flow

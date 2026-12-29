@@ -7,8 +7,9 @@ Conditional results include integers, compatible object pointers and void.
 
 `OperatorIRTests.cpp` reads `ir.c` and verifies raw MLIR for LP64 and ILP32 targets:
 operation signedness, shift widths, branch-local loads, SSA merge arguments and
-absence of temporary allocations. Logical branch conditions stay `i1`, while
-value contexts produce C `int` 0/1. Compound assignments evaluate their lvalue
+absence of temporary allocations. Logical conditions and comparisons of
+integers, pointers and floating values feed branches directly as `i1`.
+Value contexts produce C `int` 0/1. Compound assignments evaluate their lvalue
 address once and convert the result back to its storage type.
 
 Native fixtures check effects, skipped null dereferences/divisions, nested
@@ -24,7 +25,7 @@ without MLIR.
 Signed right shift uses arithmetic sign extension on the supported targets,
 an implementation-defined C99 choice. Runtime division by zero, unrepresentable
 signed division and invalid shift counts retain C undefined behavior; this
-feature adds no runtime instrumentation. Floating expressions, full C99 constant
+feature adds no runtime instrumentation. Direct floating conditions, full C99 constant
 expression legality, general null-pointer constant recognition and `sizeof` in
 static initializers remain separate work.
 

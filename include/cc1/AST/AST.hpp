@@ -117,6 +117,8 @@ struct BinaryExpr : Expr {
   Expr *rhs = nullptr;
   // Compound assignments calculate in this type, then store in lhs->type.
   Type *computationType = nullptr;
+
+  bool isComparison() const { return op >= BinaryOp::EQ && op <= BinaryOp::GEQ; }
 };
 
 struct UnaryExpr : Expr {

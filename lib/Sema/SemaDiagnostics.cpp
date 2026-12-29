@@ -54,8 +54,8 @@ bool booleanResult(const Expr &expr) {
   if (auto *unary = dynamic_cast<const UnaryExpr *>(&expr))
     return unary->op == UnaryOp::NOT;
   if (auto *binary = dynamic_cast<const BinaryExpr *>(&expr))
-    return (binary->op >= BinaryOp::EQ && binary->op <= BinaryOp::GEQ) ||
-           binary->op == BinaryOp::AND || binary->op == BinaryOp::OR;
+    return binary->isComparison() || binary->op == BinaryOp::AND ||
+           binary->op == BinaryOp::OR;
   return false;
 }
 } // namespace

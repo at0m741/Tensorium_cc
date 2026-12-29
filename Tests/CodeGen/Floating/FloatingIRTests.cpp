@@ -95,6 +95,28 @@ bool checkScalarIR(const char *source, TargetInfo target) {
     std::cerr << "Expected unary plus to preserve its operand\n";
     return false;
   }
+  using Predicate = mlir::arith::CmpFPredicate;
+  struct Comparison {
+    const char *name;
+    Predicate predicate;
+    unsigned width;
+  };
+  const Comparison comparisons[] = {
+      {"eq_f32", Predicate::OEQ, 32}, {"ne_f64", Predicate::UNE, 64},
+      {"lt_f32", Predicate::OLT, 32}, {"gt_f64", Predicate::OGT, 64},
+      {"le_f32", Predicate::OLE, 32}, {"ge_f64", Predicate::OGE, 64}};
+  for (const auto &expected : comparisons) {
+    auto value = returned(expected.name);
+    auto ext = value ? value.getDefiningOp<mlir::arith::ExtUIOp>() : nullptr;
+    auto cmp = ext ? ext.getIn().getDefiningOp<mlir::arith::CmpFOp>() : nullptr;
+    if (!cmp || cmp.getPredicate() != expected.predicate ||
+        cmp.getLhs().getType().getIntOrFloatBitWidth() != expected.width ||
+        !value.getType().isInteger(target.sizeofInt * 8)) {
+      std::cerr << "Unexpected comparison or C result type in " << expected.name
+                << '\n';
+      return false;
+    }
+  }
   auto truth = returned("to_bool");
   auto ext = truth ? truth.getDefiningOp<mlir::arith::ExtUIOp>() : nullptr;
   auto cmp = ext ? ext.getIn().getDefiningOp<mlir::arith::CmpFOp>() : nullptr;

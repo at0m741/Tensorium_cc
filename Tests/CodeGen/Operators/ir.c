@@ -14,3 +14,7 @@ int lazy_condition(int condition, int *pointer) {
     return 1;
   return 0;
 }
+int compare_signed(int a, int b) { return a < b ? 1 : 0; }
+int compare_unsigned(unsigned a, unsigned b) { return a < b ? 1 : 0; }
+int compare_pointer(int *a, int *b) { return a < b ? 1 : 0; }
+int compare_mixed(float a, double b) { return a < b ? 1 : 0; }

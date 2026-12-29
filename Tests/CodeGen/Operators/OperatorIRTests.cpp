@@ -109,6 +109,36 @@ void check(TargetInfo target) {
   }
   expect(count<mlir::arith::ExtUIOp>(fn("lazy_condition")) == 0,
          "branch condition unnecessarily materialized as int");
+  auto branchCondition = [&](const char *name) {
+    auto current = fn(name);
+    auto branch = mlir::dyn_cast<mlir::cf::CondBranchOp>(
+        current.getBody().front().back());
+    expect(branch && count<mlir::arith::ExtUIOp>(current) == 0,
+           "comparison must feed the branch directly");
+    return branch.getCondition();
+  };
+  auto signedCmp =
+      branchCondition("compare_signed").getDefiningOp<mlir::arith::CmpIOp>();
+  auto unsignedCmp =
+      branchCondition("compare_unsigned").getDefiningOp<mlir::arith::CmpIOp>();
+  auto pointerCmp =
+      branchCondition("compare_pointer").getDefiningOp<tensorium::PtrCmpOp>();
+  auto mixedCmp =
+      branchCondition("compare_mixed").getDefiningOp<mlir::arith::CmpFOp>();
+  expect(signedCmp &&
+             signedCmp.getPredicate() == mlir::arith::CmpIPredicate::slt,
+         "expected signed integer comparison");
+  expect(unsignedCmp &&
+             unsignedCmp.getPredicate() == mlir::arith::CmpIPredicate::ult,
+         "expected unsigned integer comparison");
+  expect(pointerCmp &&
+             pointerCmp.getPredicate() == tensorium::PtrPredicate::ult,
+         "expected pointer comparison");
+  expect(mixedCmp &&
+             mixedCmp.getPredicate() == mlir::arith::CmpFPredicate::OLT &&
+             mixedCmp.getLhs().getDefiningOp<mlir::arith::ExtFOp>() &&
+             mixedCmp.getRhs().getType().isF64(),
+         "expected ordered comparison after widening float to double");
   auto compound = fn("compound");
   expect(count<tensorium::LoadOp>(compound) == 1 &&
              count<tensorium::StoreOp>(compound) == 1 &&

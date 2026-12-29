@@ -30,6 +30,12 @@ double div_f64(unsigned int, double);
 float negate_f32(float);
 double negate_f64(double);
 float positive_f32(float);
+int eq_f32(float, float);
+int ne_f64(double, double);
+int lt_f32(float, float);
+int gt_f64(double, double);
+int le_f32(float, float);
+int ge_f64(double, double);
 
 float external_f32(float value) { return value + 1.0f; }
 double external_f64(double value) { return value + 0.5; }
@@ -80,5 +86,16 @@ int main(void) {
         bits64(negate_f64(-0.)) != bits64(0.) ||
         bits32(positive_f32(-0.f)) != bits32(-0.f))
         return 13;
+    const float values[] = {-INFINITY, -1.5f, -0.0f, 0.0f, 2.5f, INFINITY, NAN};
+    const size_t count = sizeof values / sizeof values[0];
+    for (size_t i = 0; i < count; ++i) {
+        for (size_t j = 0; j < count; ++j) {
+            float x = values[i], y = values[j];
+            if (eq_f32(x, y) != (x == y) || ne_f64(x, y) != (x != y) ||
+                lt_f32(x, y) != (x < y) || gt_f64(x, y) != (x > y) ||
+                le_f32(x, y) != (x <= y) || ge_f64(x, y) != (x >= y))
+                return 14;
+        }
+    }
     return 0;
 }

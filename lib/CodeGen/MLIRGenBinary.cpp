@@ -3,7 +3,6 @@
 #include "mlir/IR/BuiltinTypes.h"
 #include "tensorium/Dialect/Tensorium/IR/TensoriumOps.h"
 #include "tensorium/Support/Builders.h"
-#include <optional>
 
 mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
   using tensorium::createOp;
@@ -20,8 +19,11 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
       emitStore(value, address);
     return value;
   }
-  if (binary.op == BinaryOp::AND || binary.op == BinaryOp::OR) {
-    auto value = emitShortCircuit(binary);
+  if (binary.isComparison() || binary.op == BinaryOp::AND ||
+      binary.op == BinaryOp::OR) {
+    // Branches consume i1 directly. Only C value contexts need an int.
+    auto value = binary.isComparison() ? emitComparison(binary)
+                                       : emitShortCircuit(binary);
     return value ? createOp<mlir::arith::ExtUIOp>(
                        builder, loc, lowerType(*binary.type, binary.loc), value)
                        .getResult()
@@ -109,48 +111,15 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
     return base ? emitPointerOffset(base, *index, binary.op == BinaryOp::SUB)
                 : mlir::Value{};
   }
-  if (binary.lhs->type->isPointer() && binary.rhs->type->isPointer() &&
-      (binary.op == BinaryOp::SUB ||
-       (binary.op >= BinaryOp::EQ && binary.op <= BinaryOp::GEQ))) {
+  if (binary.op == BinaryOp::SUB && binary.lhs->type->isPointer() &&
+      binary.rhs->type->isPointer()) {
     auto lhs = emitExpr(*binary.lhs);
     auto rhs = emitExpr(*binary.rhs);
     if (!lhs || !rhs)
       return {};
-    if (binary.op == BinaryOp::SUB)
-      return createOp<tensorium::PtrDiffOp>(
-                 builder, loc, lowerType(*binary.type, binary.loc), lhs, rhs)
-          .getResult();
-    std::optional<tensorium::PtrPredicate> predicate;
-    switch (binary.op) {
-    case BinaryOp::EQ:
-      predicate = tensorium::PtrPredicate::eq;
-      break;
-    case BinaryOp::NEQ:
-      predicate = tensorium::PtrPredicate::ne;
-      break;
-    case BinaryOp::LT:
-      predicate = tensorium::PtrPredicate::ult;
-      break;
-    case BinaryOp::LEQ:
-      predicate = tensorium::PtrPredicate::ule;
-      break;
-    case BinaryOp::GT:
-      predicate = tensorium::PtrPredicate::ugt;
-      break;
-    case BinaryOp::GEQ:
-      predicate = tensorium::PtrPredicate::uge;
-      break;
-    default:
-      break;
-    }
-    if (predicate) {
-      auto comparison = createOp<tensorium::PtrCmpOp>(
-          builder, loc, builder.getI1Type(), *predicate, lhs, rhs);
-      return createOp<mlir::arith::ExtUIOp>(builder, loc,
-                                            lowerType(*binary.type, binary.loc),
-                                            comparison.getResult())
-          .getResult();
-    }
+    return createOp<tensorium::PtrDiffOp>(
+               builder, loc, lowerType(*binary.type, binary.loc), lhs, rhs)
+        .getResult();
   }
   if (binary.op == BinaryOp::ASSIGN) {
     Address address = emitLValue(*binary.lhs);
@@ -169,80 +138,6 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
     emitStore(value, address);
     return value;
   }
-  if (binary.op >= BinaryOp::EQ && binary.op <= BinaryOp::GEQ) {
-    if (!binary.lhs || !binary.rhs || !binary.lhs->type || !binary.rhs->type ||
-        !binary.lhs->type->isIntegral() || !binary.rhs->type->isIntegral() ||
-        !binary.type || binary.type->kind != Type::INT) {
-      diag.error(binary.loc,
-                 "MLIR comparisons currently require integer operands");
-      return {};
-    }
-
-    mlir::Value lhs = emitExpr(*binary.lhs);
-    if (!lhs)
-      return {};
-
-    mlir::Value rhs = emitExpr(*binary.rhs);
-    if (!rhs)
-      return {};
-
-    if (!mlir::isa<mlir::IntegerType>(lhs.getType()) ||
-        lhs.getType() != rhs.getType()) {
-      diag.error(binary.loc,
-                 "MLIR comparison operand types do not match the AST");
-      return {};
-    }
-
-    const bool isSigned = binary.lhs->type->isSigned();
-    using Predicate = mlir::arith::CmpIPredicate;
-    Predicate predicate = Predicate::eq;
-
-    switch (binary.op) {
-    case BinaryOp::EQ:
-      predicate = Predicate::eq;
-      break;
-    case BinaryOp::NEQ:
-      predicate = Predicate::ne;
-      break;
-    case BinaryOp::LT:
-      predicate = isSigned ? Predicate::slt : Predicate::ult;
-      break;
-    case BinaryOp::GT:
-      predicate = isSigned ? Predicate::sgt : Predicate::ugt;
-      break;
-    case BinaryOp::LEQ:
-      predicate = isSigned ? Predicate::sle : Predicate::ule;
-      break;
-    case BinaryOp::GEQ:
-      predicate = isSigned ? Predicate::sge : Predicate::uge;
-      break;
-    default:
-      break;
-    }
-
-    mlir::Type resultType = lowerType(*binary.type, binary.loc);
-    if (!resultType)
-      return {};
-
-    auto loc = builder.getUnknownLoc();
-#if LLVM_VERSION_MAJOR >= 22
-    mlir::Value comparison =
-        mlir::arith::CmpIOp::create(builder, loc, predicate, lhs, rhs)
-            .getResult();
-#else
-    mlir::Value comparison =
-        builder.create<mlir::arith::CmpIOp>(loc, predicate, lhs, rhs)
-            .getResult();
-#endif
-
-#if LLVM_VERSION_MAJOR >= 22
-    return mlir::arith::ExtUIOp::create(builder, loc, resultType, comparison)
-        .getResult();
-#else
-    return builder.create<mlir::arith::ExtUIOp>(loc, resultType, comparison)
-        .getResult();
-#endif
-  }
   if (!binary.type || !binary.type->isArithmetic()) {
     diag.error(binary.loc, "expected an arithmetic result type");
     return {};
@@ -254,6 +149,67 @@ mlir::Value MLIRGen::emitBinary(const BinaryExpr &binary) {
   if (!rhs)
     return {};
   return emitArithmeticBinary(binary.op, lhs, rhs, *binary.type, binary.loc);
+}
+
+mlir::Value MLIRGen::emitComparison(const BinaryExpr &binary) {
+  using tensorium::createOp;
+  using Int = mlir::arith::CmpIPredicate;
+  using Float = mlir::arith::CmpFPredicate;
+  using Ptr = tensorium::PtrPredicate;
+  if (!binary.lhs || !binary.rhs || !binary.lhs->type || !binary.rhs->type ||
+      !binary.type || binary.type->kind != Type::INT) {
+    diag.error(binary.loc, "invalid typed comparison");
+    return {};
+  }
+
+  auto lhs = emitExpr(*binary.lhs);
+  if (!lhs)
+    return {};
+  auto rhs = emitExpr(*binary.rhs);
+  if (!rhs)
+    return {};
+  if (lhs.getType() != rhs.getType()) {
+    diag.error(binary.loc, "MLIR comparison operand types do not match");
+    return {};
+  }
+
+  // Sema has already converted both operands to their common C type.
+  const Type &type = *binary.lhs->type;
+  auto loc = builder.getUnknownLoc();
+  auto compare = [&](Int integer, Float floating, Ptr pointer) -> mlir::Value {
+    if (type.isIntegral() && mlir::isa<mlir::IntegerType>(lhs.getType()))
+      return createOp<mlir::arith::CmpIOp>(builder, loc, integer, lhs, rhs)
+          .getResult();
+    if (type.isFloating() && mlir::isa<mlir::FloatType>(lhs.getType()))
+      return createOp<mlir::arith::CmpFOp>(builder, loc, floating, lhs, rhs)
+          .getResult();
+    if (type.isPointer() && mlir::isa<tensorium::PtrType>(lhs.getType()))
+      return createOp<tensorium::PtrCmpOp>(builder, loc, builder.getI1Type(),
+                                           pointer, lhs, rhs)
+          .getResult();
+    diag.error(binary.loc,
+               "MLIR comparison operands do not match the typed AST");
+    return {};
+  };
+
+  // Of the six C comparisons, only != is true for unordered operands.
+  switch (binary.op) {
+  case BinaryOp::EQ:
+    return compare(Int::eq, Float::OEQ, Ptr::eq);
+  case BinaryOp::NEQ:
+    return compare(Int::ne, Float::UNE, Ptr::ne);
+  case BinaryOp::LT:
+    return compare(type.isSigned() ? Int::slt : Int::ult, Float::OLT, Ptr::ult);
+  case BinaryOp::GT:
+    return compare(type.isSigned() ? Int::sgt : Int::ugt, Float::OGT, Ptr::ugt);
+  case BinaryOp::LEQ:
+    return compare(type.isSigned() ? Int::sle : Int::ule, Float::OLE, Ptr::ule);
+  case BinaryOp::GEQ:
+    return compare(type.isSigned() ? Int::sge : Int::uge, Float::OGE, Ptr::uge);
+  default:
+    diag.error(binary.loc, "expected a comparison operator");
+    return {};
+  }
 }
 
 mlir::Value MLIRGen::emitArithmeticBinary(BinaryOp op, mlir::Value lhs,

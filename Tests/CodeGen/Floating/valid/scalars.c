@@ -42,3 +42,10 @@ double div_f64(unsigned int x, double y) { return x / y; }
 float negate_f32(float x) { return -x; }
 double negate_f64(double x) { return -x; }
 float positive_f32(float x) { return +x; }
+
+int eq_f32(float x, float y) { return x == y; }
+int ne_f64(double x, double y) { return x != y; }
+int lt_f32(float x, float y) { return x < y; }
+int gt_f64(double x, double y) { return x > y; }
+int le_f32(float x, float y) { return x <= y; }
+int ge_f64(double x, double y) { return x >= y; }

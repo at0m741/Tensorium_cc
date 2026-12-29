@@ -88,7 +88,9 @@ codes with Clang for valid, empty and malformed inputs.
   signed and unsigned integers, and `_Bool`. Check signed zeros and NaN.
 - [x] Lower floating arithmetic, mixed expressions, compound assignments and
   prefix/postfix updates. Test signed zero and rounding on assignment.
-- [ ] Implement floating comparisons, conditions, hexadecimal
+- [x] Lower all six floating comparisons and branch directly on their `i1`
+  results. Check NaN, infinities and signed zeros against Clang.
+- [ ] Implement direct floating conditions, hexadecimal
   literals and promotion to `double` for variadic calls.
 - [ ] Implement target ABI rules for narrow integer parameters/results and
   records passed or returned by value. Test both caller/callee directions

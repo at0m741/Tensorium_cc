@@ -6,9 +6,12 @@
 #include <mlir/Support/LLVM.h>
 
 mlir::Value MLIRGen::emitCondition(const Expr &expr) {
-  if (auto *binary = dynamic_cast<const BinaryExpr *>(&expr))
+  if (auto *binary = dynamic_cast<const BinaryExpr *>(&expr)) {
+    if (binary->isComparison())
+      return emitComparison(*binary);
     if (binary->op == BinaryOp::AND || binary->op == BinaryOp::OR)
       return emitShortCircuit(*binary);
+  }
   mlir::Value value = emitExpr(expr);
   if (!value)
     return {};
