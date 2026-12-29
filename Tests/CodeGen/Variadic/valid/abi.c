@@ -1,4 +1,5 @@
 int check_values(int tag, ...);
+int check_floating(int tag, ...);
 int check_named_stack(int a, int b, int c, int d, int e, int f, int g, int h,
                       int i, ...);
 int check_zero(int tag, ...);
@@ -34,5 +35,10 @@ int main(void) {
     return 5;
   if (0 && return_pointer(0, &object))
     return 6;
+  float fraction = 0.1f;
+  double precise = 1.0000000000000002;
+  if (check_floating(7, fraction, negative, precise, &object, 1.5f, 2.5,
+                     3.5f, 4.5, 5.5f, 6.5, 7.5f, 8.5, 1234567890123LL))
+    return 7;
   return 0;
 }

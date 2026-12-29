@@ -143,7 +143,11 @@ See the [native write example](../Tests/Driver/fixtures/write.c).
 
 `TensoriumFunctionOps.td` defines external scalar declarations and calls with
 an explicit variadic marker. The frontend uses these operations for direct
-external variadic calls; ordinary functions keep their `func` representation.
+external variadic calls. Ordinary functions keep their `func` representation.
+Sema promotes each trailing `float` to `double`. CodeGen emits `arith.extf`
+for that conversion and passes an existing `double` through unchanged.
+The call verifier accepts `f64` after the fixed arguments and rejects an
+unpromoted `f32`.
 `TensoriumToLLVMCalls.cpp` preserves the fixed/variadic boundary in LLVM function
 and call types. Calls conservatively have unknown memory effects. See the
 [variadic test guide](../Tests/CodeGen/Variadic/README.md).

@@ -18,7 +18,7 @@ tree so failures can be reproduced outside the test harness.
   nested records, unions and ordinary field access. See the
   [memory programs](../Tests/CodeGen/Memory/valid/).
 - [x] Call externally declared functions such as `malloc`, `free`, `strcpy`
-  and integer/pointer forms of `printf` using manual prototypes.
+  and `printf` with integer, floating-point and pointer arguments.
 - [x] Exchange pointers to structures with Clang-built code and check field
   values in both directions. See [the ABI fixture](../Tests/CodeGen/Memory/valid/record_external.c).
 
@@ -93,7 +93,8 @@ codes with Clang for valid, empty and malformed inputs.
 - [x] Lower direct floating conditions in branches and loops. Check signed
   zeros, subnormals, infinities, NaNs and short-circuit evaluation.
 - [ ] Implement hexadecimal floating literals.
-- [ ] Promote `float` arguments to `double` for variadic calls.
+- [x] Promote trailing `float` arguments to `double` for external variadic calls.
+  Check formatted output and mixed argument lists with a Clang-built consumer.
 - [ ] Implement target ABI rules for narrow integer parameters/results and
   records passed or returned by value. Test both caller/callee directions
   against Clang, including small and large records.

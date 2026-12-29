@@ -1,19 +1,18 @@
 # External variadic calls
 
-CC1 supports direct calls to external variadic functions with a manually written
-prototype, including `int printf(const char *format, ...);`. Variable arguments
-may be promoted integers or supported object pointers. Integer arguments retain
-32-bit or 64-bit target widths; char and short arguments undergo C integer
-promotion. String expressions and character arrays use the existing decay path.
+CC1 supports direct calls to external variadic functions with a prototype,
+including `int printf(const char *format, ...);`. Trailing arguments may be
+promoted integers, `double` values or supported object pointers. The frontend
+promotes `float` to `double` and applies C integer promotions to narrow types.
+String expressions and character arrays use the existing decay path.
 Calls with no arguments beyond the fixed prefix are also supported.
 
 Fixed parameters and non-void results currently use i32, i64 or supported object
 pointers. Narrow fixed parameters need additional ABI extension attributes and
-are rejected in this path. Floating parameters/arguments, variadic definitions,
-`va_start`/`va_arg` emission, indirect function calls and system-header integration
-remain separate work. Semantic analysis still accepts valid floating calls; native
-generation diagnoses the unsupported subset. Void expressions are rejected as
-arguments during default promotion.
+are rejected in this path. Floating fixed parameters and results, `long double`
+arguments, variadic definitions, `va_start`/`va_arg` emission and indirect
+function calls remain separate work. Void expressions are rejected during
+default promotion.
 
 ## IR contract
 
@@ -41,11 +40,12 @@ platform-specific argument buffer.
 
 ## Validation
 
-Real C fixtures cover printf output (`%s`, `%d`, `%u`, `%ld`, `%lld`, `%c`, `%%`),
-return values, integer promotions, pointers, void/pointer results, side effects,
+Real C fixtures cover printf output (including `%f` and `%.3f`),
+return values, integer and floating promotions, pointers, void/pointer results, side effects,
 zero trailing arguments and more fixed arguments than fit in registers.
 `VariadicRuntime.c` is compiled by Clang and reads the arguments with the platform's
-`va_list`; CC1 compiles the caller. Native tests run at `-O0` and `-O2` through
+`va_list`. CC1 compiles the caller. A mixed call passes ten doubles, two integers
+and a pointer after the fixed parameter. Native tests run at `-O0` and `-O2` through
 both `cc1` and `tensoriumcc`. Driver tests compare printf's exact output.
 
 IR tests inspect i386, x86-64 and AArch64 target presets, repeated generation,

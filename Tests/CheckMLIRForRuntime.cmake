@@ -37,6 +37,11 @@ run_step("${MLIR_TRANSLATE}" --mlir-to-llvmir
 
 # Repeat at both optimization levels so correctness does not rely on cleanup.
 set(CLANG_INPUTS "${SCRATCH_DIR}/for.ll")
+if(LLVM_AS)
+  # Match the native driver when older Clang cannot parse LLVM 24 floating literals.
+  run_step("${LLVM_AS}" "${SCRATCH_DIR}/for.ll" -o "${SCRATCH_DIR}/for.bc")
+  set(CLANG_INPUTS "${SCRATCH_DIR}/for.bc")
+endif()
 if(DEFINED RUNNER AND NOT "${RUNNER}" STREQUAL "")
   list(APPEND CLANG_INPUTS "${RUNNER}")
 endif()

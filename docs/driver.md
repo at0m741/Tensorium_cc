@@ -131,8 +131,8 @@ prototypes and external objects need MLIR declarations.
 
 CC1 selects the SDK's ANSI declarations with `_ANSI_SOURCE` and keeps
 `__STDC_HOSTED__` at zero. Some C99 APIs, including `snprintf` on the tested SDK,
-are hidden. POSIX and Darwin extensions, arbitrary SDK headers, glibc discovery,
-variadic floating-point calls and callback APIs such as `qsort` remain outside this
+are hidden. POSIX and Darwin extensions, arbitrary SDK headers, glibc discovery
+and callback APIs such as `qsort` remain outside this
 tested subset. `-isysroot` changes the search root while keeping the host ABI.
 
 ## Pipeline and tool discovery
@@ -252,18 +252,18 @@ and verifies that a final one-past pointer is valid for a zero-length write.
 
 ## Native printf example
 
-External integer/pointer variadic calls work with a manual prototype:
+The following example uses a manual prototype and mixes integers, pointers
+and floating-point arguments.
 
 ```sh
 build-mlir/cc1 Tests/CodeGen/Variadic/valid/printf.c -o /tmp/printf-example
 /tmp/printf-example
 ```
 
-The platform supplies printf. The frontend promotes narrow integer arguments and
-preserves the variadic signature through Tensorium and LLVM. The current subset
-includes `%s`, `%d`, `%u`, `%ld`, `%lld`, `%c` and `%%`; this is native call support,
-not a format-string checker. Floating arguments and general SDK-header parsing
-remain separate work. See the [variadic test guide](../Tests/CodeGen/Variadic/README.md).
+The platform supplies `printf`. The frontend promotes narrow integers and
+widens trailing `float` arguments to `double`. Tests check the output of
+`%s`, `%d`, `%u`, `%ld`, `%lld`, `%c`, `%%`, `%f` and `%.3f`. Format-string
+diagnostics remain pending. See the [variadic test guide](../Tests/CodeGen/Variadic/README.md).
 
 ## Scope and validation
 

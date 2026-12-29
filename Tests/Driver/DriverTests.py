@@ -98,7 +98,8 @@ class Tests:
     def variadic(self):
         fixtures = self.fixtures.parent.parent / "CodeGen" / "Variadic"
         expected = ("Hello -7 4294967295 -123 1234567890123\n"
-                    "-3 255 -1234 65535\nbuffer A %\nplain\ncount\n")
+                    "-3 255 -1234 65535\nbuffer A %\nplain\ncount\n"
+                    "x = 3.140000\ny = 42.125\n42 3.140000 Tensorium\n")
         for optimization in ("-O0", "-O2"):
             self.driver(optimization, fixtures / "valid" / "printf.c", "-o", "printf-program")
             result = self.run([self.directory / "printf-program"])
@@ -112,7 +113,8 @@ class Tests:
 
     def system_headers(self):
         sources = self.fixtures.parent.parent / "Frontend" / "SystemHeaders"
-        expected = {"all": "Tensorium 9 42 2147483647 8\n", "stdio": "read tensorium\n"}
+        expected = {"all": "Tensorium 9 42 2147483647 8\n",
+                    "stdio": "read tensorium\n1.25 42.125\n"}
         headers = ("stddef", "stdint", "stdbool", "limits", "assert",
                    "stdio", "stdlib", "string", "all")
         for optimization in ("-O0", "-O2"):

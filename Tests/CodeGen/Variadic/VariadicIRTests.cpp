@@ -80,6 +80,19 @@ void check(TargetInfo target) {
     expect(call.getArguments()[1].getType().isInteger(target.sizeofLong * 8),
            "long vararg lost target width");
   });
+  auto floating = module->lookupSymbol<mlir::func::FuncOp>("floating_values");
+  unsigned floatingCalls = 0;
+  floating.walk([&](tensorium::CallOp call) {
+    ++floatingCalls;
+    auto args = call.getArguments();
+    expect(args.size() == 3 && args[1].getType().isF64() &&
+               args[2] == floating.getArgument(1),
+           "expected promoted float and unchanged double arguments");
+    auto ext = args[1].getDefiningOp<mlir::arith::ExtFOp>();
+    expect(ext && ext.getIn() == floating.getArgument(0),
+           "missing float-to-double promotion at the call site");
+  });
+  expect(floatingCalls == 1, "missing floating variadic call");
   std::string printed;
   llvm::raw_string_ostream stream(printed);
   module->print(stream);
@@ -128,6 +141,19 @@ void check(TargetInfo target) {
            "zero-tail call lost its variadic LLVM type");
   });
   expect(zeroCalls == 1, "missing zero-tail variadic call");
+  auto lowered =
+      module->lookupSymbol<mlir::LLVM::LLVMFuncOp>("floating_values");
+  unsigned loweredCalls = 0;
+  lowered.walk([&](mlir::LLVM::CallOp call) {
+    ++loweredCalls;
+    auto signature = call.getVarCalleeType();
+    auto args = call.getCalleeOperands();
+    expect(signature && signature->isVarArg() &&
+               signature->getNumParams() == 1 && args.size() == 3 &&
+               args[1].getType().isF64() && args[2].getType().isF64(),
+           "LLVM call must retain both doubles after the fixed parameter");
+  });
+  expect(loweredCalls == 1, "missing LLVM floating variadic call");
   module->walk([&](mlir::Operation *op) {
     expect(op->getName().getDialectNamespace() != "tensorium",
            "residual Tensorium call or type");

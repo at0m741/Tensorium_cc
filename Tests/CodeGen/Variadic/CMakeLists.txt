@@ -7,6 +7,11 @@ target_link_libraries(cc1_variadic_ir_tests PRIVATE
 add_test(NAME mlir_variadic_structure COMMAND cc1_variadic_ir_tests)
 set_tests_properties(mlir_variadic_structure PROPERTIES TIMEOUT 10)
 
+if(LLVM_VERSION_MAJOR GREATER_EQUAL 24)
+  find_program(CC1_LLVM_AS NAMES llvm-as HINTS "${LLVM_TOOLS_BINARY_DIR}"
+    NO_DEFAULT_PATH)
+endif()
+
 foreach(FIXTURE IN ITEMS printf abi)
   add_test(NAME mlir_variadic_${FIXTURE}
     COMMAND ${CMAKE_COMMAND}
@@ -24,6 +29,7 @@ foreach(FIXTURE IN ITEMS printf abi)
         -DCC1=$<TARGET_FILE:cc1>
         -DTENSORIUM_OPT=$<TARGET_FILE:tensorium-opt>
         -DMLIR_TRANSLATE=${CC1_MLIR_TRANSLATE}
+        -DLLVM_AS=${CC1_LLVM_AS}
         -DCLANG=${CC1_RUNTIME_CLANG}
         -DUSE_LLVM_MEMORY=ON
         -DRUNNER=${RUNNER}
@@ -46,7 +52,7 @@ endfunction()
 foreach(FIXTURE IN ITEMS definition static static_redeclaration)
   cc1_reject_variadic(${FIXTURE} "only external variadic declarations")
 endforeach()
-cc1_reject_variadic(floating_argument "variadic arguments currently require promoted integers")
+cc1_reject_variadic(long_double_argument "variadic arguments currently require promoted integers, double or object pointers")
 foreach(FIXTURE IN ITEMS narrow_fixed floating_fixed)
   cc1_reject_variadic(${FIXTURE} "variadic fixed parameters currently require full-width integers")
 endforeach()

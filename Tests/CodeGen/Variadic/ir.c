@@ -13,3 +13,4 @@ void discarded(int value) {
 }
 int *pointer_result(int *pointer) { return pick(0, pointer); }
 int long_value(long value) { return printf("%ld", value); }
+int floating_values(float x, double y) { return printf("%f %f", x, y); }

@@ -13,5 +13,6 @@ int main(void) {
   if (fclose(fp))
     return 4;
   fprintf(stdout, "read %s", data);
+  printf("%.2f %.3f\n", 1.25f, 42.125);
   return 0;
 }

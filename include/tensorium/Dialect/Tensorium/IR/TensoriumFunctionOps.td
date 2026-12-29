@@ -6,7 +6,7 @@ def Tensorium_ExternFuncOp : Tensorium_SymbolOp<"extern_func"> {
   let description = [{
     The function type records the fixed parameters and zero or one result.
     The variadic marker permits additional promoted scalar arguments at calls.
-    Supported ABI types are i32, i64 and Tensorium object pointers. Native
+    Fixed parameters and results support i32, i64 and object pointers. Native
     linkage is external, independently of private MLIR symbol visibility.
     This operation has no body and does not model va_list or variadic access.
   }];
@@ -25,7 +25,7 @@ def Tensorium_CallOp : Tensorium_Op<"call", [
   let description = [{
     Fixed argument and result types must match the external declaration.
     Trailing arguments require a variadic declaration and are promoted i32,
-    i64 or object-pointer values. Calls have unknown memory effects and must
+    i64, f64 or object-pointer values. Calls have unknown memory effects and must
     not be removed or speculated simply because their results are unused.
   }];
   let arguments = (ins FlatSymbolRefAttr:$callee, Variadic<AnyType>:$arguments);

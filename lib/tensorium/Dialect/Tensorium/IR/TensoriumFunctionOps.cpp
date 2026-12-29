@@ -8,6 +8,10 @@ bool abiScalar(mlir::Type type) {
            (integer.getWidth() == 32 || integer.getWidth() == 64);
   return mlir::isa<tensorium::PtrType>(type);
 }
+
+bool promotedVariadicScalar(mlir::Type type) {
+  return abiScalar(type) || type.isF64();
+}
 } // namespace
 
 mlir::LogicalResult tensorium::ExternFuncOp::verify() {
@@ -48,9 +52,9 @@ tensorium::CallOp::verifySymbolUses(mlir::SymbolTableCollection &symbols) {
       if (type != signature.getInput(i))
         return emitOpError(
             "fixed argument type does not match the external declaration");
-    } else if (!abiScalar(type)) {
+    } else if (!promotedVariadicScalar(type)) {
       return emitOpError(
-          "variadic arguments require promoted i32, i64 or object pointers");
+          "variadic arguments require promoted i32, i64, f64 or object pointers");
     }
   }
   return mlir::success();

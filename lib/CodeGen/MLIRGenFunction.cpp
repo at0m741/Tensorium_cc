@@ -138,10 +138,14 @@ mlir::LogicalResult MLIRGen::emitCall(const CallExpr &call,
   }
   llvm::SmallVector<mlir::Value> args;
   for (size_t i = 0; i < call.args.size(); ++i) {
-    if (variadic && i >= signature.getNumInputs() &&
-        !call.args[i]->type->isIntegral() && !call.args[i]->type->isPointer()) {
-      diag.error(call.args[i]->loc, "variadic arguments currently require "
-                                    "promoted integers or object pointers");
+    // Sema has already applied the default argument promotions, including
+    // float to double, to the arguments following the fixed parameters.
+    const Type &type = *call.args[i]->type;
+    if (variadic && i >= signature.getNumInputs() && !type.isIntegral() &&
+        type.kind != Type::DOUBLE && !type.isPointer()) {
+      diag.error(call.args[i]->loc,
+                 "variadic arguments currently require "
+                 "promoted integers, double or object pointers");
       return mlir::failure();
     }
     mlir::Value value = emitExpr(*call.args[i]);

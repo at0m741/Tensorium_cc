@@ -74,8 +74,8 @@ through constant byte-array globals. See the
 [literal test guide](Tests/CodeGen/Literals/README.md) and
 [the write example](docs/driver.md#native-write-example).
 
-Direct external variadic calls also support printf with integer and pointer
-arguments using a manual prototype. See the
+Direct external variadic calls support `printf` with integer, pointer,
+`float` and `double` arguments. See the
 [printf example and ABI tests](Tests/CodeGen/Variadic/README.md).
 
 `--emit-mlir` emits Tensorium memory operations alongside `arith`, `cf` and

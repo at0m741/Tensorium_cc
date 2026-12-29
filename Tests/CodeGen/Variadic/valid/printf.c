@@ -13,5 +13,9 @@ int main(void) {
   int count = printf("count\n");
   if (count != 6)
     return 1;
+  float x = 3.14f;
+  double y = 42.125;
+  printf("x = %f\ny = %.3f\n", x, y);
+  printf("%d %f %s\n", 42, x, "Tensorium");
   return 0;
 }

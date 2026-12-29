@@ -1,5 +1,22 @@
 #include <stdarg.h>
 
+int check_floating(int tag, ...) {
+  va_list args;
+  va_start(args, tag);
+  int failed = tag != 7;
+  // The float must round to binary32 before widening. The double must not.
+  failed |= va_arg(args, double) != (double)0.1f;
+  failed |= va_arg(args, int) != -7;
+  failed |= va_arg(args, double) != 1.0000000000000002;
+  int *object = va_arg(args, int *);
+  failed |= object == 0 || *object != 17;
+  for (int i = 1; i <= 8; ++i)
+    failed |= va_arg(args, double) != i + 0.5;
+  failed |= va_arg(args, long long) != 1234567890123LL;
+  va_end(args);
+  return failed;
+}
+
 int check_values(int tag, ...) {
   va_list args;
   va_start(args, tag);
