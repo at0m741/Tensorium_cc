@@ -1,5 +1,6 @@
 #include "cc1/Frontend/CompilerInstance.hpp"
 #include "mlir/Dialect/Arith/IR/Arith.h"
+#include "mlir/Dialect/ControlFlow/IR/ControlFlowOps.h"
 #include "mlir/Dialect/Func/IR/FuncOps.h"
 #include "mlir/Parser/Parser.h"
 #include <cstdint>
@@ -18,7 +19,8 @@ bool checkScalarIR(const char *source, TargetInfo target) {
     return false;
 
   mlir::MLIRContext context;
-  context.loadDialect<mlir::arith::ArithDialect, mlir::func::FuncDialect>();
+  context.loadDialect<mlir::arith::ArithDialect, mlir::cf::ControlFlowDialect,
+                      mlir::func::FuncDialect>();
   auto module = mlir::parseSourceString<mlir::ModuleOp>(output.str(), &context);
   if (!module)
     return false;
@@ -113,6 +115,27 @@ bool checkScalarIR(const char *source, TargetInfo target) {
         cmp.getLhs().getType().getIntOrFloatBitWidth() != expected.width ||
         !value.getType().isInteger(target.sizeofInt * 8)) {
       std::cerr << "Unexpected comparison or C result type in " << expected.name
+                << '\n';
+      return false;
+    }
+  }
+  for (const char *name : {"condition_f32", "condition_f64"}) {
+    auto fn = module->lookupSymbol<mlir::func::FuncOp>(name);
+    if (!fn || fn.getBody().empty())
+      return false;
+    auto branch =
+        mlir::dyn_cast<mlir::cf::CondBranchOp>(fn.getBody().front().back());
+    auto cmp = branch
+                   ? branch.getCondition().getDefiningOp<mlir::arith::CmpFOp>()
+                   : nullptr;
+    auto constant =
+        cmp ? cmp.getRhs().getDefiningOp<mlir::arith::ConstantOp>() : nullptr;
+    auto zero = constant ? mlir::dyn_cast<mlir::FloatAttr>(constant.getValue())
+                         : nullptr;
+    if (!cmp || cmp.getPredicate() != Predicate::UNE ||
+        cmp.getLhs() != fn.getArgument(0) || !zero ||
+        !zero.getValue().isZero()) {
+      std::cerr << "Expected a direct floating nonzero test in " << name
                 << '\n';
       return false;
     }

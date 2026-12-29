@@ -36,6 +36,8 @@ int lt_f32(float, float);
 int gt_f64(double, double);
 int le_f32(float, float);
 int ge_f64(double, double);
+int condition_f32(float);
+int condition_f64(double);
 
 float external_f32(float value) { return value + 1.0f; }
 double external_f64(double value) { return value + 0.5; }
@@ -89,6 +91,9 @@ int main(void) {
     const float values[] = {-INFINITY, -1.5f, -0.0f, 0.0f, 2.5f, INFINITY, NAN};
     const size_t count = sizeof values / sizeof values[0];
     for (size_t i = 0; i < count; ++i) {
+        if (condition_f32(values[i]) != (_Bool)values[i] ||
+            condition_f64(values[i]) != (_Bool)values[i])
+            return 15;
         for (size_t j = 0; j < count; ++j) {
             float x = values[i], y = values[j];
             if (eq_f32(x, y) != (x == y) || ne_f64(x, y) != (x != y) ||
@@ -97,5 +102,7 @@ int main(void) {
                 return 14;
         }
     }
+    if (!condition_f32(0x1p-149f) || !condition_f64(0x1p-1074))
+        return 16;
     return 0;
 }

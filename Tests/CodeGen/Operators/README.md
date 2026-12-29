@@ -25,7 +25,8 @@ without MLIR.
 Signed right shift uses arithmetic sign extension on the supported targets,
 an implementation-defined C99 choice. Runtime division by zero, unrepresentable
 signed division and invalid shift counts retain C undefined behavior; this
-feature adds no runtime instrumentation. Direct floating conditions, full C99 constant
+feature adds no runtime instrumentation. The [floating tests](../Floating/valid/conditions.c)
+cover direct floating conditions and short-circuit evaluation. Full C99 constant
 expression legality, general null-pointer constant recognition and `sizeof` in
 static initializers remain separate work.
 

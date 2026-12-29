@@ -57,16 +57,23 @@ as a C value extends the result to `int` with `arith.extui`.
 
 Floating comparisons use ordered predicates for `==`, `<`, `>`, `<=` and
 `>=`. Only `!=` uses the unordered predicate `une`, so it is true when
-either operand is NaN. Both signs of zero compare equal. Direct floating
-conditions such as `if (x)` still require an explicit comparison or a
-conversion to `_Bool`.
+either operand is NaN. Both signs of zero compare equal.
+
+### Scalar conditions
+
+`emitCondition` uses `emitScalarToBool` for direct scalar conditions in
+`if`, `while`, `for`, `!`, `&&`, `||` and `?:`. The same helper handles
+arithmetic conversions to `_Bool`. For `float` and `double`, it compares
+the value with zero at the original precision using `arith.cmpf une`.
+The resulting `i1` feeds the branch directly. Both signed zeros are false.
+Subnormals, infinities and NaNs are true.
 
 ### Floating-point tests
 
 The [scalar tests](../Tests/CodeGen/Floating/) inspect MLIR constants and
 operations for i386, x86-64 and AArch64. The native driver tests link
 `valid/scalars.c` with the Clang-compiled `abi/scalars.c` at `-O0` and
-`-O2`. Run the standalone conversion, arithmetic and comparison tests from the
+`-O2`. Run the standalone scalar tests from the
 repository root with the following commands.
 
 ```sh
@@ -76,6 +83,8 @@ repository root with the following commands.
 /tmp/arithmetic
 ./build/cc1 -std=c99 -Wall -Wextra -Werror -O2 Tests/CodeGen/Floating/valid/comparisons.c -o /tmp/comparisons
 /tmp/comparisons
+./build/cc1 -std=c99 -Wall -Wextra -Werror -O2 Tests/CodeGen/Floating/valid/conditions.c -o /tmp/conditions
+/tmp/conditions
 ```
 
 ### Storage and control flow

@@ -90,8 +90,10 @@ codes with Clang for valid, empty and malformed inputs.
   prefix/postfix updates. Test signed zero and rounding on assignment.
 - [x] Lower all six floating comparisons and branch directly on their `i1`
   results. Check NaN, infinities and signed zeros against Clang.
-- [ ] Implement direct floating conditions, hexadecimal
-  literals and promotion to `double` for variadic calls.
+- [x] Lower direct floating conditions in branches and loops. Check signed
+  zeros, subnormals, infinities, NaNs and short-circuit evaluation.
+- [ ] Implement hexadecimal floating literals.
+- [ ] Promote `float` arguments to `double` for variadic calls.
 - [ ] Implement target ABI rules for narrow integer parameters/results and
   records passed or returned by value. Test both caller/callee directions
   against Clang, including small and large records.

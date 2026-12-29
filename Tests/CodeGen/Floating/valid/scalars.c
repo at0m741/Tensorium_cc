@@ -49,3 +49,15 @@ int lt_f32(float x, float y) { return x < y; }
 int gt_f64(double x, double y) { return x > y; }
 int le_f32(float x, float y) { return x <= y; }
 int ge_f64(double x, double y) { return x >= y; }
+
+int condition_f32(float x) {
+    if (x)
+        return 1;
+    return 0;
+}
+
+int condition_f64(double x) {
+    if (x)
+        return 1;
+    return 0;
+}

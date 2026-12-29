@@ -1,8 +1,5 @@
 #include "cc1/CodeGen/MLIRGen.hpp"
-#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/ControlFlow/IR/ControlFlowOps.h"
-#include "tensorium/Dialect/Tensorium/IR/TensoriumOps.h"
-#include "tensorium/Support/Builders.h"
 #include <mlir/Support/LLVM.h>
 
 mlir::Value MLIRGen::emitCondition(const Expr &expr) {
@@ -12,49 +9,7 @@ mlir::Value MLIRGen::emitCondition(const Expr &expr) {
     if (binary->op == BinaryOp::AND || binary->op == BinaryOp::OR)
       return emitShortCircuit(*binary);
   }
-  mlir::Value value = emitExpr(expr);
-  if (!value)
-    return {};
-
-  if (mlir::isa<tensorium::PtrType>(value.getType())) {
-    auto loc = builder.getUnknownLoc();
-    auto zero =
-        tensorium::createOp<tensorium::NullOp>(builder, loc, value.getType());
-    return tensorium::createOp<tensorium::PtrCmpOp>(
-               builder, loc, builder.getI1Type(), tensorium::PtrPredicate::ne,
-               value, zero.getResult())
-        .getResult();
-  }
-
-  auto type = mlir::dyn_cast<mlir::IntegerType>(value.getType());
-  if (!type) {
-    diag.error(expr.loc, "MLIR conditions currently require an integer value");
-    return {};
-  }
-
-  if (type.getWidth() == 1)
-    return value;
-
-  auto loc = builder.getUnknownLoc();
-
-#if LLVM_VERSION_MAJOR >= 22
-  auto zero =
-      mlir::arith::ConstantIntOp::create(builder, loc, 0, type.getWidth());
-#else
-  auto zero =
-      builder.create<mlir::arith::ConstantIntOp>(loc, 0, type.getWidth());
-#endif
-#if LLVM_VERSION_MAJOR >= 22
-  return mlir::arith::CmpIOp::create(builder, loc,
-                                     mlir::arith::CmpIPredicate::ne, value,
-                                     zero.getResult())
-      .getResult();
-#else
-  return builder
-      .create<mlir::arith::CmpIOp>(loc, mlir::arith::CmpIPredicate::ne, value,
-                                   zero.getResult())
-      .getResult();
-#endif
+  return emitScalarToBool(emitExpr(expr), expr.loc);
 }
 
 mlir::LogicalResult MLIRGen::emitIf(const IfStmt &stmt,
