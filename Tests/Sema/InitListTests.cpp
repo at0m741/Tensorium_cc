@@ -73,7 +73,7 @@ void check(TargetInfo target) {
              "scalar brace constant failed");
     }
   }
-  expect(inherited == 2 && inferred == 2 && lists == 8,
+  expect(inherited == 2 && inferred == 2 && lists == 13,
          "fixture declarations changed");
   std::ostringstream dump;
   dumpAST(unit, dump, 0, true);
@@ -81,12 +81,12 @@ void check(TargetInfo target) {
              dump.str().find("<untyped>") == std::string::npos,
          "typed AST dump lost initializer lists or contains untyped nodes");
   const char *invalid[] = {
-      "excess_global",  "excess_local",     "empty",
-      "designated",     "multidimensional", "pointer_array",
-      "floating_array", "wrong_element",    "scalar_excess",
-      "nested_scalar",  "missing_brace",    "missing_element",
-      "conflicting",    "inherited_excess", "const_write",
-      "self_sizeof",    "local_self_sizeof"};
+      "excess_global",   "excess_local",     "empty",
+      "designated",      "multidimensional", "pointer_array",
+      "floating_excess", "wrong_element",    "scalar_excess",
+      "nested_scalar",   "missing_brace",    "missing_element",
+      "conflicting",     "inherited_excess", "const_write",
+      "self_sizeof",     "local_self_sizeof"};
   for (const char *name : invalid) {
     std::string invalidPath =
         std::string(CC1_INIT_LIST_SOURCE_DIR) + "/invalid/" + name + ".c";

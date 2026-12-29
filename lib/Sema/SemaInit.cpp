@@ -24,9 +24,9 @@ bool Sema::initialize(VarDecl *var) {
         dynamic_cast<StringLitExpr *>(list->elements.front())) {
       var->init = list->elements.front();
     } else {
-      if (!var->type->elemType->isIntegral()) {
+      if (!var->type->elemType->isArithmetic()) {
         fail(list->loc, "brace array initializers currently require a "
-                        "one-dimensional integer array");
+                        "one-dimensional array of arithmetic elements");
         return false;
       }
       if (list->elements.empty() ||

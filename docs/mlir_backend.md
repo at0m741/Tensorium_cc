@@ -152,7 +152,9 @@ unpromoted `f32`.
 and call types. Calls conservatively have unknown memory effects. See the
 [variadic test guide](../Tests/CodeGen/Variadic/README.md).
 
-Integer array brace initializers use typed dense integer global data. For
+Global scalar constants use the declared integer or floating type. Numeric
+array brace initializers use typed dense global data, with a compact unit
+initializer for all-zero storage when no sign bits need preservation. For
 automatic arrays, explicit stores stay at the declaration and `tensorium.zero_fill`
 represents omitted elements. Its LLVM lowering uses the target allocation stride
 and pointer width to produce a bulk memset. Scalar brace lists retain SSA where

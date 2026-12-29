@@ -148,9 +148,10 @@ def Tensorium_PtrDiffOp : Tensorium_Op<"ptr_diff", [Pure, SameTypeOperands]> {
 }
 
 def Tensorium_ZeroFillOp : Tensorium_Op<"zero_fill"> {
-  let summary = "Zero a static number of consecutive integer objects";
+  let summary = "Zero a static number of consecutive numeric objects";
   let description = [{
-    Writes zero to count consecutive signless integer objects beginning at base.
+    Writes zero to count consecutive signless integer, f32 or f64 objects
+    beginning at base. Floating elements receive positive zero.
     Count must be nonnegative. The caller must provide live writable storage for
     the complete range. This is a non-volatile write; it performs no bounds check.
     The lowering derives each object's allocation stride from the target layout.

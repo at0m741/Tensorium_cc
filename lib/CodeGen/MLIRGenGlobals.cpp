@@ -43,7 +43,7 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
       auto *cast = dynamic_cast<const ImplicitCastExpr *>(scalarInitializer);
       if (var.type->isArray()) {
         initial = dynamic_cast<const InitListExpr *>(var.init)
-                      ? getIntegerArrayInitializer(var)
+                      ? getNumericArrayInitializer(var)
                       : getStringArrayInitializer(var);
         if (!initial)
           return mlir::failure();
@@ -102,10 +102,13 @@ mlir::LogicalResult MLIRGen::emitGlobals(const TranslationUnit &unit) {
         initial = tensorium::GlobalAddressAttr::get(
             builder.getContext(), symbol, constant.indices,
             needsCast ? destination : mlir::Type{}, constant.byteOffset);
+      } else if (var.type->isFloating()) {
+        auto value = evaluateFloatingConstant(*scalarInitializer);
+        if (!value)
+          return mlir::failure();
+        initial = builder.getFloatAttr(type, *value);
       } else if (!var.type->isIntegral()) {
-        diag.error(
-            var.loc,
-            "MLIR global initializers currently require an integer object");
+        diag.error(var.loc, "unsupported global initializer type");
         return mlir::failure();
       } else {
         auto value = evaluateIntegerConstant(*var.init, target);

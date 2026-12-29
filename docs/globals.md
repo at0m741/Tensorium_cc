@@ -156,14 +156,21 @@ Prior compatible declarations participate in bound completion. See the
 [character-array initializer tests](../Tests/CodeGen/Literals/README.md#character-arrays-initialized-by-strings).
 See the [literal test guide](../Tests/CodeGen/Literals/README.md).
 
-## Integer array brace initializers
+## Floating constants and numeric array initializers
 
-One-dimensional integer arrays accept brace lists with inferred or explicit
-bounds. Explicit values are converted to the element type and evaluated using
-the target-width AST constant evaluator. Missing elements are zero; excess
-initializers are rejected. The `initial_value` may be a rank-one dense integer
-tensor with the array's exact extent and element type. All-zero arrays use the
-existing unit zero initializer. LLVM globals preserve this typed data. Scalar
+File-scope `float` and `double` objects accept decimal literals, integer
+constants, casts between floating types, unary signs and constant arithmetic
+with `+`, `-`, `*` and `/`. CodeGen uses `llvm::APFloat` at each expression's
+precision. For example, `double x = 0.1f` widens the rounded binary32 value.
+Calls and loads of other global variables cannot supply constant values.
+
+One-dimensional integer, `float` and `double` arrays accept brace lists with
+inferred or explicit bounds. Explicit values convert to the element type.
+Missing elements receive zero and excess initializers are rejected. The
+`initial_value` may be a rank-one dense tensor with the array's exact extent
+and element type. Arrays containing only positive floating zeros or only
+integer zeros use the compact unit initializer. Explicit negative zeros retain
+their sign in the dense data. LLVM globals preserve this typed data. Scalar
 brace initializers and single braces around character-array strings are also
 supported. See the [initializer guide](../Tests/CodeGen/Initializers/README.md).
 
@@ -175,7 +182,7 @@ fixture](../Tests/CodeGen/Globals/valid/record_sizeof.c) checks both forms.
 
 Complete C99 static-initializer legality checking in Sema is still missing.
 The current evaluator is called by CodeGen, so semantic-only checking can accept
-an initializer that emission rejects. Unsupported cases include floating initializers,
+an initializer that emission rejects. Unsupported cases include `long double`,
 general aggregate/designated initializers, volatile accesses and static local storage.
 The native driver compiles and links multiple translation units; each frontend
 invocation handles one translation unit.

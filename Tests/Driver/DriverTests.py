@@ -135,10 +135,13 @@ class Tests:
 
     def initializers(self):
         fixtures = self.fixtures.parent.parent / "CodeGen" / "Initializers" / "valid"
+        expected = {"dot": "Result = 32.000000\n",
+                    "floating_array": "-0.0 0.0 -0.0 0.0\n"}
         for optimization in ("-O0", "-O2"):
             for source in sorted(fixtures.glob("*.c")):
                 self.driver(optimization, source, "-o", "initializers")
-                self.run([self.directory / "initializers"])
+                result = self.run([self.directory / "initializers"])
+                assert result.stdout == expected.get(source.stem, ""), result
 
     def conversion_warnings(self):
         source = self.fixtures.parent.parent / "Sema" / "fixtures" / "conversions" / "native.c"

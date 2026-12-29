@@ -69,7 +69,7 @@ mlir::LogicalResult MLIRGen::emitItems(const std::vector<Node *> &items,
       if (var->init) {
         if (var->type->isArray()) {
           auto initialized = dynamic_cast<const InitListExpr *>(var->init)
-                                 ? emitIntegerArrayInitializer(*var, address)
+                                 ? emitNumericArrayInitializer(*var, address)
                                  : emitStringArrayInitializer(*var, address);
           if (mlir::failed(initialized))
             return mlir::failure();

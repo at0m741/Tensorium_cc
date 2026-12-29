@@ -13,9 +13,11 @@
 #include "tensorium/Dialect/Tensorium/IR/TensoriumOps.h"
 
 #include "cc1/CodeGen/LocalStorageAnalysis.hpp"
+#include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/Config/llvm-config.h"
 #include <mlir/IR/Value.h>
+#include <optional>
 #include <vector>
 
 struct CanonicalLoop;
@@ -58,8 +60,9 @@ private:
   mlir::StringAttr getStringArrayInitializer(const VarDecl &var);
   mlir::LogicalResult emitStringArrayInitializer(const VarDecl &var,
                                                  Address address);
-  mlir::Attribute getIntegerArrayInitializer(const VarDecl &var);
-  mlir::LogicalResult emitIntegerArrayInitializer(const VarDecl &var,
+  mlir::Attribute getNumericArrayInitializer(const VarDecl &var);
+  std::optional<llvm::APFloat> evaluateFloatingConstant(const Expr &expr);
+  mlir::LogicalResult emitNumericArrayInitializer(const VarDecl &var,
                                                   Address address);
   Address emitStringLiteral(const StringLitExpr &literal);
 

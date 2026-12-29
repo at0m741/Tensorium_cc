@@ -32,11 +32,13 @@ mlir::LogicalResult tensorium::StoreOp::verify() {
   return mlir::success();
 }
 
+static bool isNumericElement(mlir::Type type) {
+  return type.isSignlessInteger() || type.isF32() || type.isF64();
+}
+
 mlir::LogicalResult tensorium::ZeroFillOp::verify() {
-  auto element =
-      mlir::dyn_cast<mlir::IntegerType>(getBase().getType().getPointeeType());
-  if (!element || !element.isSignless())
-    return emitOpError("requires a pointer to a signless integer object");
+  if (!isNumericElement(getBase().getType().getPointeeType()))
+    return emitOpError("requires a pointer to a signless integer, f32 or f64");
   if (getCountAttr().getValue().isNegative())
     return emitOpError("count must be nonnegative");
   return mlir::success();
@@ -89,16 +91,15 @@ mlir::LogicalResult tensorium::GlobalOp::verify() {
   }
   if (mlir::isa<mlir::UnitAttr>(*initial))
     return mlir::success();
-  if (auto dense = mlir::dyn_cast<mlir::DenseIntElementsAttr>(*initial)) {
+  if (auto dense = mlir::dyn_cast<mlir::DenseElementsAttr>(*initial)) {
     auto array = mlir::dyn_cast<ArrayType>(type);
     auto shaped = mlir::dyn_cast<mlir::RankedTensorType>(dense.getType());
     if (!array || !shaped || shaped.getRank() != 1 ||
-        !mlir::isa<mlir::IntegerType>(array.getElementType()) ||
-        !mlir::cast<mlir::IntegerType>(array.getElementType()).isSignless() ||
+        !isNumericElement(array.getElementType()) ||
         array.getElementType() != shaped.getElementType() ||
         array.getSize() != static_cast<uint64_t>(shaped.getDimSize(0)))
-      return emitOpError("dense integer initializer must match a "
-                         "one-dimensional integer array");
+      return emitOpError("dense initializer must match the element type and "
+                         "extent of a one-dimensional numeric array");
     return mlir::success();
   }
   if (auto bytes = mlir::dyn_cast<mlir::StringAttr>(*initial)) {
@@ -114,6 +115,12 @@ mlir::LogicalResult tensorium::GlobalOp::verify() {
     if (!mlir::isa<PtrType>(type))
       return emitOpError(
           "global address initializer requires a pointer object");
+    return mlir::success();
+  }
+  if (auto floating = mlir::dyn_cast<mlir::FloatAttr>(*initial)) {
+    if (floating.getType() != type || (!type.isF32() && !type.isF64()))
+      return emitOpError(
+          "floating initializer requires a matching f32 or f64 object");
     return mlir::success();
   }
   auto integer = mlir::dyn_cast<mlir::IntegerAttr>(*initial);

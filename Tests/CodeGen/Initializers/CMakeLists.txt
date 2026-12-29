@@ -7,7 +7,7 @@ target_link_libraries(cc1_init_list_ir_tests PRIVATE
 add_test(NAME mlir_initializer_structure COMMAND cc1_init_list_ir_tests)
 set_tests_properties(mlir_initializer_structure PROPERTIES TIMEOUT 10)
 
-foreach(FIXTURE IN ITEMS globals locals loops declarations)
+foreach(FIXTURE IN ITEMS globals locals loops declarations floating_array dot)
   set(WARNING_ARGS)
   if(FIXTURE STREQUAL "globals" OR FIXTURE STREQUAL "locals")
     list(APPEND WARNING_ARGS -DEXPECTED_WARNING=-Wimplicit-int-conversion)
@@ -25,6 +25,7 @@ foreach(FIXTURE IN ITEMS globals locals loops declarations)
         -DCC1=$<TARGET_FILE:cc1>
         -DTENSORIUM_OPT=$<TARGET_FILE:tensorium-opt>
         -DMLIR_TRANSLATE=${CC1_MLIR_TRANSLATE}
+        -DLLVM_AS=${CC1_LLVM_AS}
         -DCLANG=${CC1_RUNTIME_CLANG}
         -DUSE_LLVM_MEMORY=ON
         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/valid/${FIXTURE}.c
@@ -43,14 +44,19 @@ function(cc1_reject_initializer fixture diagnostic)
       "-DEXPECTED_DIAGNOSTIC=${diagnostic}"
       -P ${PROJECT_SOURCE_DIR}/Tests/CheckMLIRFixture.cmake)
 endfunction()
-foreach(FIXTURE IN ITEMS excess_global excess_local inherited_excess)
+foreach(FIXTURE IN ITEMS excess_global excess_local inherited_excess floating_excess)
   cc1_reject_initializer(${FIXTURE} "too many initializers for the array")
 endforeach()
 cc1_reject_initializer(empty "empty initializer lists are not allowed in C99")
 cc1_reject_initializer(designated "designated initializers are not implemented")
-foreach(FIXTURE IN ITEMS multidimensional pointer_array floating_array)
-  cc1_reject_initializer(${FIXTURE} "one-dimensional integer array")
+foreach(FIXTURE IN ITEMS multidimensional pointer_array)
+  cc1_reject_initializer(${FIXTURE} "one-dimensional array of arithmetic elements")
 endforeach()
+foreach(FIXTURE IN ITEMS floating_nonconstant floating_global_load)
+  cc1_reject_initializer(${FIXTURE} "global floating initializer requires a supported constant expression")
+endforeach()
+cc1_reject_initializer(floating_overflow "floating conversion out of range")
+cc1_reject_initializer(floating_division_zero "division by zero in global floating initializer")
 cc1_reject_initializer(wrong_element "incompatible initializer type")
 foreach(FIXTURE IN ITEMS scalar_excess nested_scalar)
   cc1_reject_initializer(${FIXTURE} "scalar brace initializer requires one expression")

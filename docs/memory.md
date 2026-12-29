@@ -33,7 +33,8 @@ Explicit array bounds must currently be positive integer literals. Character
 arrays can infer an omitted bound from a narrow string initializer. Globals
 contain the initialized bytes directly; automatic arrays receive an independent
 complete-object copy at each execution of their declaration, with zero padding
-when needed. An exact character fit may omit the final zero. Integer array brace initializers evaluate explicit elements at the declaration
+when needed. An exact character fit may omit the final zero. Automatic integer,
+`float` and `double` arrays evaluate explicit elements at the declaration
 and use typed `tensorium.zero_fill` operations for omitted elements. LLVM lowers
 the latter to memset with a byte count derived from the target layout. General
 aggregate initializers and variable-length arrays are not implemented.

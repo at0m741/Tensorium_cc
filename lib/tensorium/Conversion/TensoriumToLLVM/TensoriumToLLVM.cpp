@@ -93,11 +93,11 @@ template <typename Op> struct MemoryLowering : OpConversionPattern<Op> {
       rewriter.replaceOp(op, allocation.getResult());
     } else if constexpr (std::is_same_v<Op, tensorium::ZeroFillOp>) {
       auto *llvmConverter = static_cast<const LLVMTypeConverter *>(converter);
-      auto element = cast<IntegerType>(op.getBase().getType().getPointeeType());
+      auto element = op.getBase().getType().getPointeeType();
       llvm::LLVMContext llvmContext;
-      auto *integer = llvm::IntegerType::get(llvmContext, element.getWidth());
+      LLVM::TypeToLLVMIRTranslator translator(llvmContext);
       auto stride = llvmConverter->getDataLayout()
-                        .getTypeAllocSize(integer)
+                        .getTypeAllocSize(translator.translateType(element))
                         .getFixedValue();
       uint64_t bytes;
       auto count = static_cast<uint64_t>(op.getCount());

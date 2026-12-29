@@ -63,6 +63,8 @@ Check empty input, a missing file and a normal run.
   Check overflow, duplicate names and invalid expressions.
 - [x] Evaluate integer constant expressions in case labels and diagnose
   duplicate values after conversion to the promoted controlling type.
+- [x] Initialize global `float` and `double` scalars and one-dimensional numeric
+  arrays in global and automatic storage. Check inferred bounds and zero padding.
 - [ ] Extend [initializers](../Tests/CodeGen/Initializers/) to `struct` and
   `union`, nested arrays, pointer tables, `{0}`, `.field =` and `[index] =`.
   Test automatic and global objects, omitted elements and excess entries.

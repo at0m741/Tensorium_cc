@@ -7,11 +7,6 @@ target_link_libraries(cc1_variadic_ir_tests PRIVATE
 add_test(NAME mlir_variadic_structure COMMAND cc1_variadic_ir_tests)
 set_tests_properties(mlir_variadic_structure PROPERTIES TIMEOUT 10)
 
-if(LLVM_VERSION_MAJOR GREATER_EQUAL 24)
-  find_program(CC1_LLVM_AS NAMES llvm-as HINTS "${LLVM_TOOLS_BINARY_DIR}"
-    NO_DEFAULT_PATH)
-endif()
-
 foreach(FIXTURE IN ITEMS printf abi)
   add_test(NAME mlir_variadic_${FIXTURE}
     COMMAND ${CMAKE_COMMAND}

@@ -8,6 +8,15 @@ unsigned char bytes[4] = {257, -1};
 unsigned long wide[] = {1, 2};
 int scalar = {42};
 int *pointer = {0};
+static const float near_tie = {1.0000000596046447753906250001f};
+double negative_zero = {-0.0};
+double widened[] = {0.1f, 1, -2.0};
+float signs[3] = {-0.0f};
+float float_zeros[4096] = {0.0f};
+double local_double(double x) {
+  double data[8] = {x, -2};
+  return data[7];
+}
 int external_value(void);
 int local_copy(int value) {
   int data[4096] = {value, external_value()};

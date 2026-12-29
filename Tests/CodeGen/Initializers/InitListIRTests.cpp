@@ -68,6 +68,31 @@ void check(TargetInfo target) {
          "incorrect array constness");
   expect(mlir::isa<mlir::UnitAttr>(*global("zeros").getInitialValue()),
          "all-zero global should use a compact initializer");
+  auto nearTie =
+      mlir::cast<mlir::FloatAttr>(*global("near_tie").getInitialValue());
+  expect(global("near_tie").getConstant() && nearTie.getType().isF32() &&
+             nearTie.getValue().bitcastToAPInt().getZExtValue() == 0x3f800001,
+         "global float literal was rounded twice");
+  auto negativeZero =
+      mlir::cast<mlir::FloatAttr>(*global("negative_zero").getInitialValue());
+  expect(negativeZero.getType().isF64() && negativeZero.getValue().isNegZero(),
+         "scalar negative zero lost its sign");
+  auto widened = mlir::cast<mlir::DenseFPElementsAttr>(
+      *global("widened").getInitialValue());
+  expect(widened.getNumElements() == 3 && widened.getElementType().isF64() &&
+             (*widened.getValues<llvm::APFloat>().begin())
+                     .bitcastToAPInt()
+                     .getZExtValue() == 0x3fb99999a0000000ULL,
+         "global initializer did not widen the rounded float");
+  auto signs =
+      mlir::cast<mlir::DenseFPElementsAttr>(*global("signs").getInitialValue());
+  index = 0;
+  for (auto value : signs.getValues<llvm::APFloat>())
+    expect(index++ == 0 ? value.isNegZero() : value.isPosZero(),
+           "explicit or implicit floating zero has the wrong sign");
+  expect(index == 3 && mlir::isa<mlir::UnitAttr>(
+                           *global("float_zeros").getInitialValue()),
+         "missing floating padding or compact zero initializer");
   auto wide =
       mlir::cast<mlir::DenseIntElementsAttr>(*global("wide").getInitialValue());
   expect(wide.getType().getElementType().isInteger(target.sizeofLong * 8),
@@ -130,6 +155,17 @@ void check(TargetInfo target) {
            "LLVM zero fill has the wrong byte count or width");
   });
   expect(memsets == 1, "padding did not lower to a single LLVM memset");
+  auto doubles = module->lookupSymbol<mlir::LLVM::LLVMFuncOp>("local_double");
+  unsigned doubleFills = 0;
+  doubles.walk([&](mlir::LLVM::MemsetOp fill) {
+    ++doubleFills;
+    auto length = fill.getLen().getDefiningOp<mlir::LLVM::ConstantOp>();
+    auto amount = mlir::cast<mlir::IntegerAttr>(length.getValue());
+    expect(amount.getInt() == 6 * 8 &&
+               amount.getType().isInteger(target.sizeofPointer * 8),
+           "double array padding needs six target-sized double slots");
+  });
+  expect(doubleFills == 1, "missing double array padding");
 }
 } // namespace
 int main() {
@@ -137,7 +173,7 @@ int main() {
     check(TargetInfo::i386());
     check(TargetInfo::x86_64());
     check(TargetInfo::aarch64());
-    std::cout << "[PASSED] global integer data, local evaluation and bulk zero "
+    std::cout << "[PASSED] global numeric data, local evaluation and bulk zero "
                  "fill\n";
     return 0;
   } catch (const std::exception &error) {

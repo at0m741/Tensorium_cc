@@ -3,13 +3,30 @@
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "tensorium/Support/Builders.h"
 
-mlir::Attribute MLIRGen::getIntegerArrayInitializer(const VarDecl &var) {
+mlir::Attribute MLIRGen::getNumericArrayInitializer(const VarDecl &var) {
   auto *list = dynamic_cast<const InitListExpr *>(var.init);
   auto type = lowerType(*var.type, var.loc);
   if (!list || !type)
     return {};
-  auto element = mlir::cast<mlir::IntegerType>(
-      mlir::cast<tensorium::ArrayType>(type).getElementType());
+  auto elementType = mlir::cast<tensorium::ArrayType>(type).getElementType();
+  auto shaped = mlir::RankedTensorType::get({var.type->arraySize}, elementType);
+  if (auto floating = mlir::dyn_cast<mlir::FloatType>(elementType)) {
+    llvm::SmallVector<llvm::APFloat> values;
+    bool allPositiveZero = true;
+    for (auto *expression : list->elements) {
+      auto value = evaluateFloatingConstant(*expression);
+      if (!value)
+        return {};
+      allPositiveZero &= value->isPosZero();
+      values.push_back(std::move(*value));
+    }
+    if (allPositiveZero)
+      return builder.getUnitAttr();
+    values.resize(static_cast<size_t>(var.type->arraySize),
+                  llvm::APFloat::getZero(floating.getFloatSemantics()));
+    return mlir::DenseFPElementsAttr::get(shaped, values);
+  }
+  auto element = mlir::cast<mlir::IntegerType>(elementType);
   llvm::SmallVector<llvm::APInt> values;
   bool allZero = true;
   for (auto *expression : list->elements) {
@@ -33,11 +50,10 @@ mlir::Attribute MLIRGen::getIntegerArrayInitializer(const VarDecl &var) {
     return builder.getUnitAttr();
   values.resize(static_cast<size_t>(var.type->arraySize),
                 llvm::APInt(element.getWidth(), 0));
-  auto shaped = mlir::RankedTensorType::get({var.type->arraySize}, element);
   return mlir::DenseIntElementsAttr::get(shaped, values);
 }
 
-mlir::LogicalResult MLIRGen::emitIntegerArrayInitializer(const VarDecl &var,
+mlir::LogicalResult MLIRGen::emitNumericArrayInitializer(const VarDecl &var,
                                                          Address address) {
   auto *list = dynamic_cast<const InitListExpr *>(var.init);
   if (!list)

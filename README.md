@@ -113,7 +113,7 @@ execute at the source declaration, including on each loop iteration. See the
 
 File-scope objects now use TableGen-defined `tensorium.global` and
 `tensorium.get_global` operations, with LLVM lowering for declarations,
-internal/external linkage, integer constant initializers, direct object address
+internal/external linkage, integer and floating constant initializers, direct object address
 initializers (`int *p = &global`, `values + 2`, `&matrix[1][2]`,
 `const char *message = "Hello"`) and zero-initialized
 objects. Integer operators, all integer compound assignments, short-circuit
@@ -123,8 +123,9 @@ expressions. See the [operator test guide](Tests/CodeGen/Operators/README.md)
 and [global object support](docs/globals.md)
 for limitations and test commands.
 
-One-dimensional integer arrays support brace initialization, inferred bounds
-and zero padding for globals and locals. See the
+One-dimensional integer, `float` and `double` arrays support brace initialization,
+inferred bounds and zero padding for globals and locals. See the
+[dot product example](Tests/CodeGen/Initializers/valid/dot.c) and the
 [initializer guide](Tests/CodeGen/Initializers/README.md).
 
 For hand-written MLIR, supply an explicit `llvm.data_layout` matching the target

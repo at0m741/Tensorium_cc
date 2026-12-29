@@ -81,7 +81,7 @@ Primary sources:
 
 | Feature | Frontend | MLIR generation and remaining limits |
 | --- | --- | --- |
-| Automatic declarations and scalar initializers | Supported subset | Includes nested blocks, declaration identity and shadowing. Character arrays can initialize from narrow strings, and integer arrays from brace lists, with inferred or explicit bounds. |
+| Automatic declarations and scalar initializers | Supported subset | Includes nested blocks, declaration identity and shadowing. Character arrays accept narrow strings. Integer, `float` and `double` arrays accept brace lists with inferred or explicit bounds. |
 | Multiple declarators | Supported subset | File, block and `for` declarations preserve source order. Each declarator can have its own pointer or array type and initializer, as in `int a = 0, *p = &a;`. |
 | `typedef` and basic qualifiers | Supported subset | Typedef resolution and `const` checks exist. `volatile` memory generation is rejected; pointer declarators accept `restrict` without enforcing aliasing contracts. |
 | Function prototypes, definitions and recursion | Supported subset | Direct calls and function symbol canonicalization exist. Prototype and definition binding is covered by regression tests. |
@@ -92,12 +92,12 @@ Primary sources:
 | `return`, `if`/`else`, `while`, `for`, `break`, `continue` | Supported subset | Supports integer, pointer and floating conditions. Direct floating tests treat both signed zeros as false and NaN as true. |
 | [`switch`, `case` and `default`](../Tests/Switch/) | Supported subset | Integer and enum selectors use integer promotions. Sema checks constant labels and duplicate values after conversion. CodeGen supports nested switches, shared labels, fallthrough, loop control and labels inside nested statements. |
 | `do`/`while`, named labels and `goto` | Missing syntax | AST node placeholders do not provide a parser, Sema or CodeGen implementation. |
-| File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol; integer constants, null pointers, scalar/array/string addresses, constant pointer offsets, character-array string data and zero-initialized objects lower to LLVM. Integer array brace lists also lower to constant data. General aggregate initialization remains unfinished. |
+| File-scope declarations and initializers | Supported subset | Compatible declarations merge into one symbol. Supports integer and floating constants, numeric array lists, null pointers, scalar/array/string addresses, constant pointer offsets, character-array string data and zero-initialized objects. General aggregate initialization remains unfinished. |
 | Static local objects | Partial frontend | Persistent storage, initialization and CodeGen remain missing. |
 | Struct and union definitions | Supported subset | Named and anonymous records, scoped tags, recursive pointers, nested fields, fixed arrays and ordinary `.` and `->` access lower through [Tensorium records](memory.md#structures-and-unions). Volatile fields remain unsupported. |
 | [Enum definitions](../Tests/Enums/) | Supported subset | Named and anonymous definitions, typedefs, explicit and implicit values, scoped constants, enum objects and direct calls are supported. Enumerator values must fit the target `int`. |
 | Record layout and aggregate ABI | Partial | LLVM checks [target layout](memory.md#target-contract) for fixed-size records. Simple record assignments and pointer-based calls work. Bit-fields, flexible array members and by-value arguments and results remain open. |
-| Aggregate and designated initializers | Partial | One-dimensional integer arrays accept brace lists, inferred sizes, scalar conversions and zero padding. Character arrays also accept string initializers. Multidimensional, record/union, pointer/floating array lists and designated initialization remain unfinished. |
+| Aggregate and designated initializers | Partial | One-dimensional integer, `float` and `double` arrays accept brace lists, inferred sizes, scalar conversions and zero padding. Character arrays also accept string initializers. Multidimensional, record/union and pointer array lists and designated initialization remain unfinished. |
 | Compound literals | Missing | C99 expressions such as `(struct Point){1, 2}` need syntax, type checking and storage semantics. |
 
 Primary sources:
