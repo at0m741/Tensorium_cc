@@ -5,6 +5,7 @@
 
 #include "llvm/ADT/SmallVector.h"
 
+#include "mlir/IR/Operation.h"
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -42,4 +43,8 @@ struct MemoryAccessInfo {
   std::optional<int64_t> physicalStride;
   std::optional<unsigned> elementBitWidth;
 };
+
+[[nodiscard]]
+std::optional<MemoryAccess> extractMemoryAccess(mlir::Operation *op);
+
 }; // namespace mopt

@@ -1,4 +1,5 @@
 mopt_add_library(mopt_analysis
+  MemoryAccess.cpp
   LoopAnalysis.cpp
   ReductionAnalysis.cpp
   DependenceAnalysis.cpp
