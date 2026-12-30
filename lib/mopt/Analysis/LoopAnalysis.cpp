@@ -3,7 +3,6 @@
 #include "mopt/Analysis/LegalityAnalysis.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
-#include "mlir/Dialect/MemRef/IR/MemRef.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/Value.h"
@@ -95,26 +94,22 @@ static mopt::LinearIndexExpr analyzeIndexExpr(Value value, Value iv) {
 }
 
 static mopt::MemoryAccessInfo
-analyzeMemoryAccess(mopt::MemoryAccessKind kind, Value memref,
-                    ValueRange indices, Value iv,
+analyzeMemoryAccess(const mopt::MemoryAccess &access, Value iv,
                     std::optional<int64_t> loopStep) {
   mopt::MemoryAccessInfo info;
 
-  info.kind = kind;
-  info.rank = static_cast<unsigned>(indices.size());
-  info.memref = memref;
+  info.kind = access.kind;
+  info.rank = static_cast<unsigned>(access.indices.size());
+  info.memref = access.base;
 
-  auto memrefType = dyn_cast<MemRefType>(memref.getType());
-  if (memrefType) {
-    Type elementType = memrefType.getElementType();
+  auto memrefType = dyn_cast<MemRefType>(access.base.getType());
 
-    if (auto integerType = dyn_cast<IntegerType>(elementType))
-      info.elementBitWidth = integerType.getWidth();
-    else if (auto floatType = dyn_cast<FloatType>(elementType))
-      info.elementBitWidth = floatType.getWidth();
-  }
+  if (auto integerType = dyn_cast<IntegerType>(access.elementType))
+    info.elementBitWidth = integerType.getWidth();
+  else if (auto floatType = dyn_cast<FloatType>(access.elementType))
+    info.elementBitWidth = floatType.getWidth();
 
-  for (Value index : indices) {
+  for (Value index : access.indices) {
     info.indexValues.push_back(index);
     auto expr = analyzeIndexExpr(index, iv);
     info.indices.push_back(expr);
@@ -231,34 +226,28 @@ mopt::LoopInfo mopt::analyzeLoop(scf::ForOp loop) {
     if (op == loop.getOperation())
       return;
 
-    if (auto load = dyn_cast<memref::LoadOp>(op)) {
-      ++info.loads;
+    if (auto memory = mopt::extractMemoryAccess(op)) {
+      auto access = analyzeMemoryAccess(*memory, iv, info.step);
 
-      auto access =
-          analyzeMemoryAccess(mopt::MemoryAccessKind::Load, load.getMemRef(),
-                              load.getIndices(), iv, info.step);
+      switch (access.kind) {
+      case mopt::MemoryAccessKind::Load:
+        ++info.loads;
 
-      if (access.directInductionVariable)
-        ++info.directIVLoads;
+        if (access.directInductionVariable)
+          ++info.directIVLoads;
+        break;
 
-      info.memoryAccesses.push_back(std::move(access));
-      return;
-    }
+      case mopt::MemoryAccessKind::Store:
+        ++info.stores;
 
-    if (auto store = dyn_cast<memref::StoreOp>(op)) {
-      ++info.stores;
-
-      auto access =
-          analyzeMemoryAccess(mopt::MemoryAccessKind::Store, store.getMemRef(),
-                              store.getIndices(), iv, info.step);
-
-      if (access.directInductionVariable)
-        ++info.directIVStores;
+        if (access.directInductionVariable)
+          ++info.directIVStores;
+        break;
+      }
 
       info.memoryAccesses.push_back(std::move(access));
       return;
     }
-
     if (op->getName().getDialectNamespace() == "arith")
       ++info.arithmeticOps;
 
