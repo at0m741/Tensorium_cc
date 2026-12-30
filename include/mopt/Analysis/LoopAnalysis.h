@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mopt/Analysis/MemoryAccess.h"
 #include "mopt/Analysis/ReductionAnalysis.h"
 
 #include <cstdint>
@@ -7,8 +8,6 @@
 #include <vector>
 
 namespace mopt {
-
-enum class MemoryAccessKind { Load, Store };
 
 enum class DependenceKind { RAW, WAR, WAW, Unknown };
 
@@ -21,13 +20,6 @@ struct DependenceInfo {
   DependenceCertainty certainty = DependenceCertainty::May;
   bool loopCarried = false;
   std::optional<int64_t> distance;
-};
-
-struct LinearIndexExpr {
-  int64_t coefficient = 0;
-  int64_t offset = 0;
-  bool valid = false;
-  bool invariant = false;
 };
 
 enum class LegalityState { Legal, Illegal, Unknown };
@@ -43,23 +35,6 @@ struct LegalityInfo {
   LegalityState vectorization = LegalityState::Legal;
   LegalityState parallelization = LegalityState::Legal;
   std::vector<LegalityReason> reasons;
-};
-
-struct MemoryAccessInfo {
-  MemoryAccessKind kind;
-
-  unsigned rank = 0;
-  mlir::Value memref;
-  std::vector<mlir::Value> indexValues;
-  bool usesInductionVariable = false;
-  bool directInductionVariable = false;
-  bool unitStride = false;
-
-  std::vector<LinearIndexExpr> indices;
-
-  std::vector<std::optional<int64_t>> dimensionStrides;
-  std::optional<int64_t> physicalStride;
-  std::optional<unsigned> elementBitWidth;
 };
 
 struct LoopInfo {
