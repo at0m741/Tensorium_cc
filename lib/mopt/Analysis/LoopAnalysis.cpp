@@ -1,13 +1,16 @@
 #include "mopt/Analysis/LoopAnalysis.h"
 #include "mopt/Analysis/DependenceAnalysis.h"
 #include "mopt/Analysis/LegalityAnalysis.h"
+#include "mopt/Analysis/MemoryAccess.h"
+#include "mopt/Analysis/ReductionAnalysis.h"
 
 #include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/Dialect/SCF/IR/SCF.h"
+#include "mlir/IR/BuiltinTypes.h"
 #include "mlir/IR/Operation.h"
 #include "mlir/IR/Value.h"
 #include "mlir/Interfaces/SideEffectInterfaces.h"
-#include "mopt/Analysis/ReductionAnalysis.h"
+#include "llvm/Support/MathExtras.h"
 
 #include <cstdint>
 #include <optional>
@@ -102,8 +105,6 @@ analyzeMemoryAccess(const mopt::MemoryAccess &access, Value iv,
   info.rank = static_cast<unsigned>(access.indices.size());
   info.memref = access.base;
 
-  auto memrefType = dyn_cast<MemRefType>(access.base.getType());
-
   if (auto integerType = dyn_cast<IntegerType>(access.elementType))
     info.elementBitWidth = integerType.getWidth();
   else if (auto floatType = dyn_cast<FloatType>(access.elementType))
@@ -128,7 +129,11 @@ analyzeMemoryAccess(const mopt::MemoryAccess &access, Value iv,
 
   for (const auto &expr : info.indices) {
     if (expr.valid) {
-      info.dimensionStrides.push_back(expr.coefficient * *loopStep);
+      int64_t stride;
+      if (llvm::MulOverflow(expr.coefficient, *loopStep, stride))
+        info.dimensionStrides.push_back(std::nullopt);
+      else
+        info.dimensionStrides.push_back(stride);
     } else if (expr.invariant) {
       info.dimensionStrides.push_back(0);
     } else {
@@ -136,30 +141,8 @@ analyzeMemoryAccess(const mopt::MemoryAccess &access, Value iv,
     }
   }
 
-  if (!memrefType)
-    return info;
-
-  auto [strides, offset] = memrefType.getStridesAndOffset();
-  (void)offset;
-
-  if (strides.size() != info.dimensionStrides.size()) {
-    return info;
-  }
-
-  int64_t physicalStride = 0;
-  for (unsigned d = 0; d < info.dimensionStrides.size(); ++d) {
-    if (!info.dimensionStrides[d])
-      return info;
-
-    if (ShapedType::isDynamic(strides[d])) {
-      return info;
-    }
-
-    physicalStride += *info.dimensionStrides[d] * strides[d];
-  }
-
-  info.physicalStride = physicalStride;
-  info.unitStride = physicalStride == 1 || physicalStride == -1;
+  info.physicalStride = access.computePhysicalStride(info.dimensionStrides);
+  info.unitStride = info.physicalStride == 1 || info.physicalStride == -1;
 
   return info;
 }

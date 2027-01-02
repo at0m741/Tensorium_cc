@@ -1,11 +1,12 @@
 #pragma once
 
+#include "mlir/IR/Operation.h"
 #include "mlir/IR/Types.h"
 #include "mlir/IR/Value.h"
 
+#include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/SmallVector.h"
 
-#include "mlir/IR/Operation.h"
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -25,6 +26,12 @@ struct MemoryAccess {
   mlir::Type elementType;
 
   llvm::SmallVector<mlir::Value, 4> indices;
+
+  // Static strides in elements. An empty layout is valid for a scalar.
+  std::optional<llvm::SmallVector<int64_t, 4>> layoutStrides;
+
+  [[nodiscard]] std::optional<int64_t> computePhysicalStride(
+      llvm::ArrayRef<std::optional<int64_t>> dimensionStrides) const;
 };
 
 struct MemoryAccessInfo {
@@ -47,4 +54,4 @@ struct MemoryAccessInfo {
 [[nodiscard]]
 std::optional<MemoryAccess> extractMemoryAccess(mlir::Operation *op);
 
-}; // namespace mopt
+} // namespace mopt

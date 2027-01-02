@@ -6,9 +6,12 @@
 #include "mlir/Parser/Parser.h"
 #include "mlir/Pass/PassManager.h"
 #include "mopt/Analysis/LoopAnalysis.h"
+#include "mopt/Analysis/MemoryAccess.h"
 #include "mopt/Passes.h"
 #include "mopt/Planning/VectorizationPlanner.h"
 #include "llvm/Support/raw_ostream.h"
+
+#include <limits>
 
 #define CHECK(condition)                                                       \
   do {                                                                         \
@@ -27,6 +30,19 @@ static std::string printModule(mlir::ModuleOp module) {
 
 int main(int argc, char **argv) {
   CHECK(argc == 2);
+
+  mopt::MemoryAccess matrix{};
+  CHECK(!matrix.computePhysicalStride({1, 0}));
+  matrix.layoutStrides = llvm::SmallVector<int64_t, 4>{128, 1};
+  CHECK(matrix.computePhysicalStride({1, 0}) == 128);
+  CHECK(matrix.computePhysicalStride({0, -1}) == -1);
+  CHECK(matrix.computePhysicalStride({1, 2}) == 130);
+  CHECK(!matrix.computePhysicalStride({1}));
+  CHECK(!matrix.computePhysicalStride({1, std::nullopt}));
+  constexpr auto maxStride = std::numeric_limits<int64_t>::max();
+  CHECK(!matrix.computePhysicalStride({maxStride, 0}));
+  CHECK(!matrix.computePhysicalStride({1, maxStride}));
+
   mlir::DialectRegistry registry;
   registry.insert<mlir::arith::ArithDialect, mlir::func::FuncDialect,
                   mlir::memref::MemRefDialect, mlir::scf::SCFDialect>();
@@ -41,6 +57,9 @@ int main(int argc, char **argv) {
   const auto info = mopt::analyzeLoop(loop);
   CHECK(info.tripCount == 4096);
   CHECK(info.loads == 2 && info.stores == 1);
+  CHECK(info.memoryAccesses.size() == 3);
+  for (const auto &access : info.memoryAccesses)
+    CHECK(access.physicalStride == 1 && access.unitStride);
   CHECK(info.legality.vectorization == mopt::LegalityState::Unknown);
   mopt::TargetInfo target;
   target.fixedVectorRegisterBits = 128;
